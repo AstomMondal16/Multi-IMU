@@ -142,6 +142,62 @@ class WebTests(unittest.TestCase):
             self.api("/api/discover", {})
         discover.assert_called_once()
 
+    def test_all_devices_returns_separate_graphs_and_respects_calibration(self):
+        for device_id in ["020000000001", "020000000002"]:
+            device = self.collector.add(device_id, "imu-01", "127.0.0.1", 8765)
+            device.paired = True
+            self.collector.handle(device, status_message(device_id))
+            self.collector.handle(device, sample_message(device_id=device_id))
+        state = self.api("/api/state?device=all")
+        self.assertEqual(set(state["device_points"]), {"020000000001", "020000000002"})
+        self.assertTrue(all(len(points) == 1 for points in state["device_points"].values()))
+        self.assertEqual(state["points"], [])
+        single = self.api("/api/state?device=020000000001")
+        self.assertEqual(len(single["points"]), 1)
+        self.assertEqual(single["device_points"], {})
+        device = self.collector.devices["020000000001"]
+        message = status_message(device.device_id)
+        message.update(state="CALIBRATING", calibration_completed=20)
+        self.collector.handle(device, message)
+        self.assertEqual(self.api("/api/state?device=all")["device_points"], {})
+
+    def test_stop_finishes_the_named_recording_before_download(self):
+        board = self.synthetic()
+        self.api("/api/manual", {"endpoint": f"{board.host}:{board.port}"})
+        wait_for(lambda: self.collector.devices[board.device_id].received >= 2)
+        self.api("/api/record", {"recording": True})
+        name = self.collector.recorder.path.name
+        with self.assertRaises(HTTPError):
+            self.api("/api/record", {"recording": False, "name": "different.csv"})
+        self.assertFalse(self.collector.recorder.stopping)
+        result = self.api("/api/record", {"recording": False, "name": name})
+        self.assertEqual(result["name"], name)
+        self.assertTrue(self.collector.recorder.finished.is_set())
+        self.assertTrue(self.request("/files/" + name).startswith(b"timestamp,"))
+
+    def test_wifi_updates_use_device_commands_without_returning_passwords(self):
+        board = self.synthetic()
+        self.api("/api/manual", {"endpoint": f"{board.host}:{board.port}"})
+        wait_for(lambda: self.collector.devices[board.device_id].received >= 2)
+        password = 'private[]{}"password'
+        self.api("/api/wifi", {"device_id": board.device_id, "settings": {"ssid": "new-network", "password": password}})
+        wait_for(lambda: self.collector.devices[board.device_id].status.get("wifi_ssid") == "new-network")
+        self.assertNotIn(password, self.request("/api/state").decode())
+        self.api("/api/record", {"recording": True})
+        with self.assertRaises(HTTPError):
+            self.api("/api/wifi", {"device_id": board.device_id, "settings": {"ssid": "other", "password": password}})
+        self.api("/api/record", {"recording": False})
+
+    def test_wifi_credentials_are_validated_before_sending(self):
+        from dashboard.protocol import validate_wifi_settings
+        self.assertEqual(validate_wifi_settings({"ssid": "open-network", "password": ""})["password"], "")
+        self.assertEqual(validate_wifi_settings({"ssid": "ñ" * 16, "password": "valid-password"})["ssid"], "ñ" * 16)
+        for settings in [{"ssid": "", "password": "valid-password"}, {"ssid": "ñ" * 17, "password": "valid-password"},
+                         {"ssid": "network", "password": "short"}, {"ssid": "network", "password": "x" * 64},
+                         {"ssid": "network\0", "password": "valid-password"}]:
+            with self.assertRaises(ValueError):
+                validate_wifi_settings(settings)
+
     def test_corrupt_history_metadata_does_not_hide_recordings(self):
         path = Path(self.folder.name) / "imu_20261207_120000_1234abcd.csv"
         path.write_text("timestamp\n", encoding="utf-8")

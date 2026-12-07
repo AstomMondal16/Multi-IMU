@@ -28,6 +28,9 @@ config IMU_LOG_EVERY_SAMPLE
 endmenu
 
 # Fixed defaults; runtime name/rate/pins/transfer controls live on the webpage.
+config IMU_FIREBASE_DATABASE_URL
+    string
+    default "https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app"
 config IMU_I2C_CLOCK_HZ
     int
     default 400000

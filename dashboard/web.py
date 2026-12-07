@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit, parse_qs
 import webbrowser
 
 from dashboard.network import Collector, SERVICE, parse_endpoint
-from dashboard.protocol import AXES, valid_id, validate_settings
+from dashboard.protocol import AXES, valid_id, validate_settings, validate_wifi_settings
 from dashboard.recording import export_wide
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -132,6 +132,7 @@ class DashboardServer(ThreadingHTTPServer):
                     d["status"] = dict(d["status"], calibration_completed=0)
             return {"devices": snapshots, "recording": recording,
                     "points": [] if self.collector.calibrating else list(self.collector.points.get(selected, [])),
+                    "device_points": {d["device_id"]: list(self.collector.points.get(d["device_id"], [])) for d in snapshots if d["paired"]} if selected == "all" and not self.collector.calibrating else {},
                     "plot_boot": self.collector.devices[selected].last_boot if selected in self.collector.devices else None,
                     "calibrating": sorted(self.collector.calibrating), "discovering": self.collector.discovering,
                     "error": self.collector.error, "output_folder": str(self.folder), "export": dict(self.export), "connected": True}
@@ -176,7 +177,7 @@ class DashboardServer(ThreadingHTTPServer):
     def action(self, path, body):
         c = self.collector
         with c.lock:
-            if c.calibrating and not (path == "/api/pair" and body.get("paired") is False):
+            if c.calibrating and not ((path == "/api/pair" and body.get("paired") is False) or (path == "/api/record" and body.get("recording") is False)):
                 raise ValueError("Calibration is in progress")
         if path == "/api/discover":
             c.discover()
@@ -190,6 +191,16 @@ class DashboardServer(ThreadingHTTPServer):
             c.pair(body["device_id"], body["paired"])
         elif path == "/api/settings":
             c.configure(body["device_id"], body["settings"])
+        elif path == "/api/wifi":
+            settings = validate_wifi_settings(body["settings"])
+            with c.lock:
+                device = c.devices[body["device_id"]]
+                if c.recorder and not c.recorder.finished.is_set():
+                    raise ValueError("Stop recording before changing Wi-Fi")
+                if not device.paired or not device.status or not device.status.get("wifi_supported"):
+                    raise ValueError("Connect a board running firmware with Wi-Fi settings support")
+                reader = c.readers[device.device_id]
+            reader.configure(settings, kind="wifi")
         elif path == "/api/record":
             if type(body["recording"]) is not bool:
                 raise ValueError("Invalid recording selection")
@@ -200,7 +211,15 @@ class DashboardServer(ThreadingHTTPServer):
                 self.folder.mkdir(parents=True, exist_ok=True)
                 c.start_recording(self.folder)
             elif c.recorder:
-                c.recorder.stop()
+                recorder = c.recorder
+                if body.get("name", recorder.path.name) != recorder.path.name:
+                    raise ValueError("The recording changed. Refresh before stopping it.")
+                recorder.stop()
+                if not recorder.finished.wait(10):
+                    raise ValueError("Recording is still finishing. Save it from History once it is ready.")
+                if recorder.error:
+                    raise ValueError(recorder.error)
+                return {"ok": True, "name": recorder.path.name}
         elif path == "/api/export":
             source = self.file(body["name"])
             with self.export_lock:

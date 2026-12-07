@@ -68,7 +68,7 @@ class DeviceReader(threading.Thread):
         self.pending = None
         self.command_id = 0
 
-    def configure(self, settings):
+    def configure(self, settings, kind="configure"):
         with self.command_lock:
             if self.pending:
                 raise ValueError("A device command is already in progress")
@@ -78,7 +78,7 @@ class DeviceReader(threading.Thread):
             pending = {"id": self.command_id, "done": threading.Event(), "reply": None}
             self.pending = pending
             try:
-                self.commands.put_nowait({"v": 1, "type": "configure", "command_id": self.command_id, "settings": settings})
+                self.commands.put_nowait({"v": 1, "type": kind, "command_id": self.command_id, "settings": settings})
             except queue.Full:
                 self.pending = None
                 raise ValueError("A previous command is still queued")

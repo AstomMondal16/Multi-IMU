@@ -40,6 +40,19 @@ def validate_settings(value):
     return dict(value)
 
 
+def validate_wifi_settings(value):
+    if not isinstance(value, dict) or set(value) != {"ssid", "password"}:
+        raise ValueError("Enter the Wi-Fi network name and password")
+    ssid, password = value["ssid"], value["password"]
+    if not isinstance(ssid, str) or not isinstance(password, str) or "\0" in ssid + password:
+        raise ValueError("Invalid Wi-Fi credentials")
+    if not 1 <= len(ssid.encode("utf-8")) <= 32:
+        raise ValueError("Wi-Fi network name must contain 1–32 UTF-8 bytes")
+    if password and not 8 <= len(password.encode("utf-8")) <= 63:
+        raise ValueError("Wi-Fi password must contain 8–63 UTF-8 bytes, or be empty for an open network")
+    return dict(value)
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -73,7 +86,7 @@ def validate(message):
     elif message.get("type") == "status":
         if message.get("state") not in STATES or message.get("calibration_status") not in {"UNCALIBRATED", "GYRO_BIAS"}:
             raise ProtocolError("Invalid device state")
-        for field in ("control_supported", "transfer_enabled"):
+        for field in ("control_supported", "transfer_enabled", "wifi_supported", "wifi_changing"):
             if field in message and type(message[field]) is not bool:
                 raise ProtocolError(f"Invalid {field}")
         if not isinstance(message.get("error"), str) or len(message["error"]) > 160:

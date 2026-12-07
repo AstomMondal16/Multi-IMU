@@ -10,7 +10,7 @@ import select
 import threading
 import time
 
-from dashboard.protocol import validate, validate_settings
+from dashboard.protocol import validate, validate_settings, validate_wifi_settings
 
 
 def status_message(device_id="020000000001", name="synthetic-01", boot_id="0000000000000001", rate=50):
@@ -40,6 +40,7 @@ class SyntheticDevice:
         self.epoch = time.monotonic()
         self.rate_epoch, self.sequence_base = self.epoch, 0
         self.sda, self.scl, self.transfer_enabled = 1, 10, True
+        self.wifi_ssid = "synthetic-network"
         self.calibration_started = 0
         self.stop_event = threading.Event()
         self.lock = threading.Lock()
@@ -79,17 +80,21 @@ class SyntheticDevice:
                                 command = json.loads(line)
                                 error = ""
                                 try:
-                                    if command.get("v") != 1 or command.get("type") != "configure":
+                                    if command.get("v") != 1 or command.get("type") not in {"configure", "wifi"}:
                                         raise ValueError("Unknown command")
-                                    settings = validate_settings(command.get("settings"))
-                                    restart = settings["sample_rate_hz"] != device.rate or settings["sda_gpio"] != device.sda or settings["scl_gpio"] != device.scl
-                                    device.sequence_base = device.sequence() - 1
-                                    device.rate_epoch = time.monotonic()
-                                    device.name, device.rate = settings["device_name"], settings["sample_rate_hz"]
-                                    device.sda, device.scl = settings["sda_gpio"], settings["scl_gpio"]
-                                    device.transfer_enabled = settings["transfer_enabled"]
-                                    if restart:
-                                        device.calibration_started = time.monotonic()
+                                    if command["type"] == "wifi":
+                                        settings = validate_wifi_settings(command.get("settings"))
+                                        device.wifi_ssid = settings["ssid"]
+                                    else:
+                                        settings = validate_settings(command.get("settings"))
+                                        restart = settings["sample_rate_hz"] != device.rate or settings["sda_gpio"] != device.sda or settings["scl_gpio"] != device.scl
+                                        device.sequence_base = device.sequence() - 1
+                                        device.rate_epoch = time.monotonic()
+                                        device.name, device.rate = settings["device_name"], settings["sample_rate_hz"]
+                                        device.sda, device.scl = settings["sda_gpio"], settings["scl_gpio"]
+                                        device.transfer_enabled = settings["transfer_enabled"]
+                                        if restart:
+                                            device.calibration_started = time.monotonic()
                                 except ValueError as exception:
                                     error = str(exception)
                                 self.send({"v": 1, "type": "ack", "device_id": device.device_id, "device_name": device.name,
@@ -135,6 +140,7 @@ class SyntheticDevice:
     def status(self):
         message = status_message(self.device_id, self.name, self.boot_id, self.rate)
         message["settings"].update(sda_gpio=self.sda, scl_gpio=self.scl)
+        message.update(wifi_supported=True, wifi_ssid=self.wifi_ssid, wifi_changing=False)
         message["transfer_enabled"] = self.transfer_enabled
         if self.calibration_started:
             elapsed = time.monotonic() - self.calibration_started
