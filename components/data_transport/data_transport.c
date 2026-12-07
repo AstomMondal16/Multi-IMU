@@ -1,6 +1,5 @@
 #include "data_transport.h"
 
-#include <ctype.h>
 #include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
@@ -20,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "imu_sampling.h"
+#include "nvs.h"
 #include "sdkconfig.h"
 #include "wifi_manager.h"
 
@@ -27,11 +27,9 @@
 #define STREAM_SLOTS 8
 static const char *TAG = "firebase";
 static firebase_config_t cloud;
-static char device_id[13], boot_id[17], user_id[129];
-static char id_token[4096], refresh_token[2048], request_url[8192];
+static char device_id[13], boot_id[17], pairing_code[33], request_url[512];
 static char response[12288];
 static size_t response_size;
-static int64_t token_expires;
 static bool started, clock_synced;
 static esp_http_client_handle_t database_client;
 static imu_sample_t batch[MAX_BATCH];
@@ -74,81 +72,47 @@ static esp_http_client_handle_t new_client(const char *url)
     return esp_http_client_init(&config);
 }
 
-static bool copy_string(cJSON *root, const char *key, char *target, size_t capacity)
+/* The random code is a bearer capability: knowing it grants collection access. */
+static bool valid_pairing_code(const char *code)
 {
-    cJSON *value = cJSON_GetObjectItemCaseSensitive(root, key);
-    if (!cJSON_IsString(value) || strlen(value->valuestring) >= capacity) return false;
-    snprintf(target, capacity, "%s", value->valuestring);
+    if (strlen(code) != 32) return false;
+    for (const char *p = code; *p; ++p)
+        if (!((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f'))) return false;
     return true;
 }
 
-static bool authenticate(void)
+static esp_err_t load_pairing_code(void)
 {
-    bool refreshing = refresh_token[0] != '\0';
-    const char *host = refreshing ? "https://securetoken.googleapis.com/v1/token" :
-                                    "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword";
-    snprintf(request_url, sizeof(request_url), "%s?key=%s", host, cloud.api_key);
-    esp_http_client_handle_t client = new_client(request_url);
-    if (!client) return false;
-    cJSON *body = cJSON_CreateObject();
-    if (!body) { esp_http_client_cleanup(client); return false; }
-    if (refreshing) {
-        cJSON_AddStringToObject(body, "grant_type", "refresh_token");
-        cJSON_AddStringToObject(body, "refresh_token", refresh_token);
+    if (cloud.pairing_code[0] && !valid_pairing_code(cloud.pairing_code)) return ESP_ERR_INVALID_ARG;
+    nvs_handle_t storage;
+    esp_err_t err = nvs_open("imu_cloud", NVS_READWRITE, &storage);
+    if (err != ESP_OK) return err;
+    size_t size = sizeof(pairing_code);
+    if (cloud.pairing_code[0]) {
+        snprintf(pairing_code, sizeof(pairing_code), "%s", cloud.pairing_code);
     } else {
-        cJSON_AddStringToObject(body, "email", cloud.email);
-        cJSON_AddStringToObject(body, "password", cloud.password);
-        cJSON_AddBoolToObject(body, "returnSecureToken", true);
-    }
-    char *payload = cJSON_PrintUnformatted(body);
-    if (refreshing) {
-        free(payload);
-        payload = malloc(strlen(refresh_token) * 3 + 64);
-        if (payload) {
-            char *out = payload + sprintf(payload, "grant_type=refresh_token&refresh_token=");
-            for (const unsigned char *p = (const unsigned char *)refresh_token; *p; ++p) {
-                if (isalnum(*p) || *p == '-' || *p == '_' || *p == '.' || *p == '~') *out++ = *p;
-                else { sprintf(out, "%%%02X", *p); out += 3; }
-            }
-            *out = '\0';
+        err = nvs_get_str(storage, "pairing", pairing_code, &size);
+        if (err == ESP_ERR_NVS_NOT_FOUND) {
+            uint8_t random[16];
+            esp_fill_random(random, sizeof(random));
+            for (size_t i = 0; i < sizeof(random); ++i) snprintf(pairing_code + i * 2, 3, "%02x", random[i]);
+            err = ESP_OK;
         }
     }
-    cJSON_Delete(body);
-    int code = payload ? request(client, request_url, HTTP_METHOD_POST, payload,
-                                refreshing ? "application/x-www-form-urlencoded" : "application/json") : -1;
-    free(payload);
-    esp_http_client_cleanup(client);
-    if (code != 200) {
-        ESP_LOGW(TAG, "Firebase authentication failed (HTTP %d); verify project and collection account", code);
-        refresh_token[0] = '\0';
-        return false;
-    }
-    cJSON *result = cJSON_Parse(response);
-    bool ok = result && copy_string(result, refreshing ? "id_token" : "idToken", id_token, sizeof(id_token)) &&
-              copy_string(result, refreshing ? "refresh_token" : "refreshToken", refresh_token, sizeof(refresh_token)) &&
-              copy_string(result, refreshing ? "user_id" : "localId", user_id, sizeof(user_id));
-    cJSON *expires = cJSON_GetObjectItemCaseSensitive(result, refreshing ? "expires_in" : "expiresIn");
-    long lifetime = cJSON_IsString(expires) ? strtol(expires->valuestring, NULL, 10) : 0;
-    if (ok && lifetime > 60 && lifetime <= 86400) {
-        token_expires = esp_timer_get_time() + (int64_t)(lifetime - 60) * 1000000;
-        ESP_LOGI(TAG, "Firebase authenticated; token refresh scheduled");
-    } else {
-        ok = false;
-        id_token[0] = '\0';
-    }
-    cJSON_Delete(result);
-    return ok;
+    if (err == ESP_OK && !valid_pairing_code(pairing_code)) err = ESP_ERR_INVALID_STATE;
+    if (err == ESP_OK) err = nvs_set_str(storage, "pairing", pairing_code);
+    if (err == ESP_OK) err = nvs_commit(storage);
+    nvs_close(storage);
+    return err;
 }
 
 static int database_request(esp_http_client_method_t method, const char *relative, const char *body)
 {
-    int length = snprintf(request_url, sizeof(request_url), "%s/users/%s%s.json?auth=%s%s",
-                          cloud.database_url, user_id, relative, id_token,
-                          method == HTTP_METHOD_GET ? "" : "&print=silent");
+    int length = snprintf(request_url, sizeof(request_url), "%s/collections/%s%s.json%s",
+                          cloud.database_url, pairing_code, relative,
+                          method == HTTP_METHOD_GET ? "" : "?print=silent");
     if (length < 0 || length >= sizeof(request_url)) return -1;
-    int code = request(database_client, request_url, method, body, "application/json");
-    if (code == 401) token_expires = 0;
-    return code;
+    return request(database_client, request_url, method, body, "application/json");
 }
 
 static void server_timestamp(cJSON *object, const char *key)
@@ -322,11 +286,6 @@ static void transport_task(void *arg)
             clock_synced = true;
             ESP_LOGI(TAG, "Clock synchronized; HTTPS certificate validation enabled");
         }
-        if (esp_timer_get_time() >= token_expires && !authenticate()) {
-            vTaskDelay(pdMS_TO_TICKS(backoff * 1000));
-            backoff = backoff < 15 ? backoff * 2 : 30;
-            continue;
-        }
         if (!database_client) database_client = new_client(cloud.database_url);
         if (!database_client) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
         if (!ack && esp_timer_get_time() - last_poll >= 1000000) {
@@ -391,6 +350,7 @@ static void transport_task(void *arg)
             }
             cJSON_Delete(ack); ack = NULL;
         } else {
+            if (code == 401 || code == 403) ESP_LOGE(TAG, "Database access denied; apply the collection pairing rules to Firebase");
             ESP_LOGW(TAG, "Firebase upload failed (HTTP %d); retry in %u s, bounded sample queue remains active", code, backoff);
             vTaskDelay(pdMS_TO_TICKS(backoff * 1000));
             backoff = backoff < 15 ? backoff * 2 : 30;
@@ -401,23 +361,28 @@ static void transport_task(void *arg)
 esp_err_t data_transport_start(const firebase_config_t *config)
 {
     if (started) return ESP_ERR_INVALID_STATE;
-    if (!config || !config->api_key || !config->database_url || !config->email || !config->password) return ESP_ERR_INVALID_ARG;
+    if (!config || !config->database_url || !config->pairing_code) return ESP_ERR_INVALID_ARG;
     cloud = *config;
-    if (strncmp(cloud.database_url, "https://", 8) || !strlen(cloud.api_key) ||
-        !strlen(cloud.email) || !strlen(cloud.password)) {
-        ESP_LOGE(TAG, "Set Firebase HTTPS database URL, web API key and collection account in Multi-IMU setup");
+    if (strncmp(cloud.database_url, "https://", 8)) {
+        ESP_LOGE(TAG, "Firebase database requires an HTTPS URL");
         return ESP_ERR_INVALID_ARG;
     }
     size_t size = strlen(cloud.database_url);
     if (size > 255 || cloud.database_url[size - 1] == '/' ||
         strchr(cloud.database_url, '?') || strchr(cloud.database_url, '#')) return ESP_ERR_INVALID_ARG;
+    esp_err_t error = load_pairing_code();
+    if (error != ESP_OK) {
+        ESP_LOGE(TAG, "Pairing code setup failed: %s; use 32 lowercase hexadecimal characters or leave empty", esp_err_to_name(error));
+        return error;
+    }
     uint8_t mac[6];
-    esp_err_t error = esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    error = esp_read_mac(mac, ESP_MAC_WIFI_STA);
     if (error != ESP_OK) return error;
     snprintf(device_id, sizeof(device_id), "%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     snprintf(boot_id, sizeof(boot_id), "%08" PRIx32 "%08" PRIx32, esp_random(), esp_random());
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN);
     ESP_LOGI(TAG, "Cloud transport starting; device_id=%s boot_id=%s; default 50 samples/second", device_id, boot_id);
+    ESP_LOGI(TAG, "Pairing code: %s (keep private; paste into the webpage)", pairing_code);
     if (xTaskCreate(transport_task, "firebase_transport", 8192, NULL, 3, NULL) != pdPASS) return ESP_ERR_NO_MEM;
     started = true;
     return ESP_OK;

@@ -25,24 +25,20 @@ config IMU_LOG_EVERY_SAMPLE
     help
         Otherwise print a sample about once per second. Boot, Wi-Fi and calibration logs are always printed.
 
-menu "Firebase connection"
-config IMU_FIREBASE_API_KEY
-    string "Firebase web API key"
-    default "AIzaSyA1e33k9axzsI4BMjuI9Ow6hOHPq98yaQE"
-config IMU_FIREBASE_DATABASE_URL
-    string "Realtime Database HTTPS URL (without trailing slash)"
-    default "https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app"
-config IMU_FIREBASE_EMAIL
-    string "Collection account email"
+config IMU_PAIRING_CODE
+    string "Pairing code (leave empty to create automatically)"
     default ""
-config IMU_FIREBASE_PASSWORD
-    string "Collection account password"
-    default ""
-endmenu
+    help
+        A private 32-character hexadecimal code, printed in the serial monitor.
+        Use the same code on boards that belong in one collection.
+        Leave empty to generate and remember a code in device storage.
 
 endmenu
 
 # Fixed defaults; runtime name/rate/pins/transfer controls live on the webpage.
+config IMU_FIREBASE_DATABASE_URL
+    string
+    default "https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app"
 config IMU_I2C_CLOCK_HZ
     int
     default 400000

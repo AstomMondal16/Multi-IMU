@@ -32,9 +32,9 @@
     </section>
     <section class="section" id="tab-live" aria-label="Live collection">
       <div class="live-grid">
-        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Device pairing</h2><p id="pair-summary">No devices paired</p></div><button id="discover-button">Discover</button></div>
-          <form class="manual" id="manual-form"><label for="endpoint">Registered device ID</label><div class="input-row"><input id="endpoint" placeholder="84f703412834" autocomplete="off" spellcheck="false" maxlength="80" required><button type="submit">Find</button></div></form>
-          <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Click Discover or enter a board's IP address. Connect Firebase to discover registered devices.</div></div>
+        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Device pairing</h2><p id="pair-summary">No devices paired</p></div><button id="discover-button">Reconnect</button></div>
+          <form class="manual" id="manual-form"><label for="endpoint">Board pairing code</label><div class="input-row"><input id="endpoint" placeholder="Paste the code from the ESP32 serial monitor" autocomplete="off" spellcheck="false" maxlength="48" required><button type="submit">Connect</button></div></form>
+          <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Enter your board's pairing code to display its live readings. No account needed.</div></div>
           <div class="pair-foot">Pair the boards to include in your recording.</div>
         </section>
         <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="">No device selected</option></select></div>
@@ -94,7 +94,7 @@ function renderDevices() {
   const container = $("devices"), paired = state.devices.filter(device => device.paired);
   $("device-count").textContent = state.devices.length;
   $("pair-summary").textContent = `${paired.length} paired · ${state.devices.filter(device => device.state === "STREAMING" && device.paired).length} streaming`;
-  $("discover-button").disabled = state.discovering || busy; $("discover-button").textContent = state.discovering ? "Searching…" : "Discover";
+  $("discover-button").disabled = state.discovering || busy || ["recording","paused"].includes(state.recording.state); $("discover-button").textContent = state.discovering ? "Connecting…" : "Reconnect";
   if (!state.devices.length) return;
   container.replaceChildren();
   for (const device of state.devices) {
@@ -114,7 +114,7 @@ function renderDevices() {
 }
 function renderInfo() {
   const container = $("device-info"); container.replaceChildren();
-  if (!state.devices.length) { container.append(node("div", "Discover and pair a device to inspect its configuration.", "panel empty")); return; }
+  if (!state.devices.length) { container.append(node("div", "Connect a board to inspect its configuration.", "panel empty")); return; }
   for (const device of state.devices) {
     const status = device.status || {}, settings = status.settings || {}, sample = device.latest || {};
     const card = node("article", undefined, "panel info-card"); card.append(node("h2", device.device_name), node("div", device.device_id, "mono muted"));

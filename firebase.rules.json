@@ -2,14 +2,15 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "users": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+    "collections": {
+      "$code": {
+        ".read": "$code.matches(/^[0-9a-f]{32}$/)",
+        ".write": "$code.matches(/^[0-9a-f]{32}$/)",
         "registry": {
           "$device": {
-            ".validate": "newData.hasChildren(['device_name', 'ip'])"
-          }
+            ".validate": "$device.matches(/^[0-9a-f]{12}$/) && newData.hasChildren(['device_name', 'ip'])"
+          },
+          ".validate": "newData.numChildren() <= 32"
         },
         "devices": {
           "$device": {
@@ -18,10 +19,25 @@
             },
             "stream": {
               "$slot": {
-                ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['v', 'device_id', 'boot_id', 'samples', 'batch_id', 'server_received_ms']) && newData.child('samples').numChildren() <= 100"
+                ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['v', 'device_id', 'boot_id', 'samples', 'batch_id', 'server_received_ms']) && newData.child('samples').numChildren() <= 100 && newData.child('device_id').val() === $device"
               }
+            },
+            ".validate": "$device.matches(/^[0-9a-f]{12}$/)",
+            "$other": {
+              ".validate": false
+            },
+            "status": {
+              ".validate": "newData.hasChildren(['device_id', 'device_name', 'state', 'server_received_ms']) && newData.child('device_id').val() === $device && newData.child('device_name').isString() && newData.child('device_name').val().matches(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/)"
+            },
+            "ack": {
+              ".validate": "newData.hasChildren(['command_id', 'boot_id', 'ok'])"
             }
-          }
+          },
+          ".validate": "newData.numChildren() <= 32"
+        },
+        ".validate": "newData.hasChildren(['registry', 'devices'])",
+        "$other": {
+          ".validate": false
         }
       }
     }
