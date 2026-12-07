@@ -10,6 +10,7 @@ function batch(index=0,seq=1){return{v:2,device_id:ids[index],device_name:"imu-0
 const initial={registry:{},devices:Object.fromEntries(ids.map((id,index)=>[id,{status:status(index),stream:{1:batch(index)}}]))};
 const directory=Object.fromEntries(ids.map((id,index)=>[id,{device_name:"imu-0"+(index+1),ip:"192.168.1."+(10+index),server_received_ms:Date.now()}]));
 const saved=new Map(),requests=[],streams=[],sessions=new Map(),rows=[];let badIdentity=false;
+let clock=Date.now();class ClockDate extends Date{static now(){return clock;}}
 class Socket{
  constructor(url){this.url=url;queueMicrotask(()=>this.onopen());}
  send(value){assert.equal(value,"pair");const index=this.url.includes(".11:")?1:0;queueMicrotask(()=>this.onmessage({data:JSON.stringify({v:1,device_id:badIdentity?"ffffffffffff":ids[index],device_name:"imu-0"+(index+1),ip:"192.168.1."+(10+index),channel_key:keys[index]})}));}
@@ -25,7 +26,7 @@ const db={transaction(){const tx={abort(){this.onabort?.();},objectStore(){retur
  add(value){rows.push(structuredClone(value));return{result:rows.length};},
  index(){return{openCursor(name){const req={},list=rows.filter(row=>row.session===name);let index=0;const step=()=>{req.result=index<list.length?{value:list[index],continue(){index++;queueMicrotask(step);}}:null;req.onsuccess();};queueMicrotask(step);return req;}};}
  };}};queueMicrotask(()=>tx.oncomplete?.());return tx;}};
-const context={console,URL,Blob,Response,Date,Intl,Map,Promise,Uint32Array,AbortSignal,queueMicrotask,setTimeout,clearTimeout,
+const context={console,URL,Blob,Response,Date:ClockDate,Intl,Map,Promise,Uint32Array,AbortSignal,queueMicrotask,setTimeout,clearTimeout,
  crypto:{getRandomValues(array){array[0]=Math.floor(Math.random()*100000)+1;return array;},randomUUID(){return"12345678-abcd-1234-abcd-123456789000";}},
  location:{href:"https://example.test/Multi-IMU/",pathname:"/Multi-IMU/"},window:{addEventListener(){}},WebSocket:Socket,EventSource:Events,IDBKeyRange:{only:value=>value},
  localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},
@@ -34,6 +35,7 @@ const context={console,URL,Blob,Response,Date,Intl,Map,Promise,Uint32Array,Abort
 };
 vm.runInNewContext(source,context,{filename:"dashboard/cloud.js"});const api=context.window.cloudApi,t=context.window.cloudTesting;
 await new Promise(resolve=>setTimeout(resolve,0));
+assert.equal((await api("/api/state")).devices.filter(d=>!d.paired&&d.state==="DISCOVERED").length,2);
 assert(t.privateIP("192.168.1.10"));assert(t.privateIP("10.0.0.1"));assert(!t.privateIP("8.8.8.8"));assert(!t.privateIP("192.168.1.999"));
 await assert.rejects(()=>t.connect("https://attacker.test"),/IP address/);
 await api("/api/manual",{endpoint:ids[0]});await api("/api/manual",{endpoint:"192.168.1.11"});
@@ -70,5 +72,19 @@ assert(!JSON.stringify(rules).includes("numChildren"));
 assert(!t.privateIP("10.0..1"));assert(!t.privateIP("010.0.0.1"));
 assert.match(rules.collections.$code.devices.$device.stream.$slot.samples.$index[".validate"],/hasChildren/);
 assert(requests.every(request=>request.url.startsWith("https://")));assert(requests.every(request=>!request.url.includes("/api/")));
+const third="020000000003",directoryReads=()=>requests.filter(r=>new URL(r.url).pathname==="/directory.json").length;
+directory[third]={device_name:"imu-03",ip:"192.168.1.12",server_received_ms:clock+5001};clock+=5001;
+const beforeRefresh=directoryReads();await api("/api/state");await api("/api/state");
+await new Promise(resolve=>setTimeout(resolve,0));state=await api("/api/state");
+assert.equal(directoryReads(),beforeRefresh+1);assert.equal(state.devices.find(d=>d.device_id===third).state,"DISCOVERED");
+assert.equal(state.devices.find(d=>d.device_id===third).paired,false);
+assert.equal(state.devices.filter(d=>d.paired).length,2);
+clock+=16000;await api("/api/state");await new Promise(resolve=>setTimeout(resolve,0));state=await api("/api/state");
+assert(!state.devices.some(d=>d.device_id===third));assert.equal(state.devices.filter(d=>d.paired).length,2);
+await api("/api/pair",{device_id:ids[0],paired:false});const streamCount=streams.length;
+await api("/api/discover");assert.equal(streams.length,streamCount);assert.equal((await api("/api/state")).devices.find(d=>d.device_id===ids[0]).paired,false);
+t.applyStatus(ids[1],status(1,"CALIBRATING"));clock+=5001;const beforeCalibration=directoryReads();await api("/api/state");assert.equal(directoryReads(),beforeCalibration);
+t.applyStatus(ids[1],status(1,"STREAMING"));
 console.log("Cloud checks passed: LAN pairing/identity checks, private Firebase streams, two devices, calibration pause, command ACK, deduplication, millisecond acquisition timestamps, browser history, CSV/metadata export, reconnect and closed database root.");
+console.log("Discovery checks passed: unpaired boards appear automatically, requests are shared, stale hints expire, paired boards remain, refresh preserves disconnection, calibration pauses discovery.");
 })().catch(error=>{console.error(error);throw error;});

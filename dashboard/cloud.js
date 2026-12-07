@@ -5,6 +5,7 @@ const MAX_ROWS=100000, MAX_DEVICES=32, AXES=["accel_x","accel_y","accel_z","gyro
 const DEFAULT_DATABASE_URL="https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app";
 const devices=new Map(), pendingCommands=new Map(), channels=new Map();
 let connected=false, serverOffset=0, lastError="";
+let directoryRequest=null, nextDirectoryCheck=0;
 let current=null, writeChain=Promise.resolve(), queuedRows=0, exportJob={state:"idle",name:"",error:""};
 const dbPromise=new Promise((resolve,reject)=>{
  const request=indexedDB.open("multi-imu:"+location.pathname,1);
@@ -52,11 +53,17 @@ async function rest(path,method="GET",body,root=""){
  const date=Date.parse(result.headers.get("Date"));if(Number.isFinite(date))serverOffset=date-Date.now();
  return result.status===204?null:result.json();
 }
-function register(entries){for(const [id,entry] of Object.entries(entries||{})){
- if(!validId(id)||!entry||!safeName(entry.device_name)||!privateIP(entry.ip)||channels.has(id))continue;
+function register(entries){const fresh=new Set(),now=Date.now()+serverOffset;for(const [id,entry] of Object.entries(entries||{})){
+ if(!validId(id)||!entry||!safeName(entry.device_name)||!privateIP(entry.ip)||!Number.isFinite(entry.server_received_ms)||now-entry.server_received_ms>15000||entry.server_received_ms-now>5000)continue;
+ fresh.add(id);if(channels.has(id))continue;
  if(!devices.has(id)&&devices.size>=MAX_DEVICES)continue;
  const d=device(id);d.device_name=entry.device_name;d.host=entry.ip;d.directory_time=entry.server_received_ms;
-}}
+}for(const [id,d] of devices)if(!fresh.has(id)&&!d.paired&&!channels.has(id))devices.delete(id);}
+function refreshDirectory(force=false){
+ if(directoryRequest)return directoryRequest;if(!force&&Date.now()<nextDirectoryCheck)return Promise.resolve();
+ directoryRequest=rest("directory").then(entries=>{register(entries);connected=true;}).catch(error=>{if(![...channels.values()].some(c=>c.online))lastError=error.message;throw error;}).finally(()=>{directoryRequest=null;nextDirectoryCheck=Date.now()+5000;});
+ return directoryRequest;
+}
 function writePath(root,path,value){
  const keys=path.split("/").filter(Boolean);if(keys.some(key=>["__proto__","prototype","constructor"].includes(key)))throw new Error("Invalid Firebase event path");
  if(!keys.length)return value;
@@ -110,7 +117,7 @@ window.cloudRecordingResponse=async(name,format="csv")=>{
 async function history(){const sessions=await transaction("sessions","readonly",store=>store.getAll());for(const session of sessions){if(session.state!=="stopped"&&session.name!==current?.name&&Date.now()-(session.updated||session.started)>30000){session.state="stopped";session.ended=session.updated||session.started;session.error="Recovered after the page closed. Only browser-committed rows are available.";await saveSession(session);}}return sessions.sort((a,b)=>b.started-a.started).slice(0,50).map(s=>({name:s.name,started:new Date(s.started).toISOString(),rows:s.rows,duration:s.duration||0,devices:s.devices.map(d=>d.device_name),bytes:0,active:s.state!=="stopped",wide:true,metadata:true,error:s.error||""}));}
 function snapshots(){const now=Date.now();return [...devices.values()].map(d=>{const recent=d.times.filter(t=>t>=now-2000),online=channels.get(d.device_id)?.online&&d.status&&now+serverOffset-d.status.server_received_ms<15000;return {...d,points:undefined,times:undefined,state:online?d.state:!d.paired&&now+serverOffset-d.directory_time<15000?"DISCOVERED":"OFFLINE",rate:recent.length>1?(recent.length-1)/Math.max((now-recent[0])/1000,.001):0,latest_age_s:d.lastReceipt?(now-d.lastReceipt)/1000:null};});}
 window.cloudApi=async(path,body)=>{
- if(path.startsWith("/api/state")){updatePause();const id=new URL(path,location.href).searchParams.get("device"),points=paused()?[]:devices.get(id)?.points||[];return{devices:snapshots(),recording:current?{...current,duration:sessionDuration()}: {state:"idle",rows:0,duration:0,drops:0},points,device_points:id==="all"&&!paused()?Object.fromEntries([...devices.values()].filter(d=>d.paired).map(d=>[d.device_id,d.points])):{},plot_boot:devices.get(id)?.lastBoot,calibrating:[...devices.values()].filter(d=>d.paired&&d.calibrating).map(d=>d.device_id),discovering:false,error:lastError,output_folder:"Saved in this browser on this device",export:exportJob,connected};}
+ if(path.startsWith("/api/state")){updatePause();if(!paused())refreshDirectory().catch(()=>{});const id=new URL(path,location.href).searchParams.get("device"),points=paused()?[]:devices.get(id)?.points||[];return{devices:snapshots(),recording:current?{...current,duration:sessionDuration()}: {state:"idle",rows:0,duration:0,drops:0},points,device_points:id==="all"&&!paused()?Object.fromEntries([...devices.values()].filter(d=>d.paired).map(d=>[d.device_id,d.points])):{},plot_boot:devices.get(id)?.lastBoot,calibrating:[...devices.values()].filter(d=>d.paired&&d.calibrating).map(d=>d.device_id),discovering:!!directoryRequest,error:lastError,output_folder:"Saved in this browser on this device",export:exportJob,connected};}
  if(path==="/api/history")return{sessions:await history()};
  if(path==="/api/record"){body.recording?await startRecording():await stopRecording(false);return{ok:true};}
  if(paused()&&!(path==="/api/pair"&&!body.paired))throw new Error("Calibration is in progress");
@@ -119,7 +126,7 @@ window.cloudApi=async(path,body)=>{
   if(body.paired){await connect(body.device_id);}else{d.paired=false;d.calibrating=false;channels.get(d.device_id)?.source?.close();const c=channels.get(d.device_id);if(c){c.source=null;c.online=false;}updatePause();}return{ok:true};
  }
  if(path==="/api/settings"){await configure(body.device_id,body.settings);return{ok:true};}
- if(path==="/api/discover"){register(await rest("directory"));for(const c of channels.values())if(!c.source)await openChannel(c);return{ok:true};}
+ if(path==="/api/discover"){await refreshDirectory(true);for(const c of channels.values())if(devices.get(c.id)?.paired&&!c.source)await openChannel(c);return{ok:true};}
  if(path==="/api/manual"){await connect(body.endpoint);return{ok:true};}
  throw new Error("Unknown action");
 };
@@ -156,6 +163,6 @@ async function connect(endpoint){
 }
 window.addEventListener("beforeunload",event=>{if(current&&current.state!=="stopped"){event.preventDefault();event.returnValue="";}});
 try{const saved=JSON.parse(localStorage.getItem("multi-imu-devices")||"[]");if(Array.isArray(saved))for(const item of saved.slice(0,MAX_DEVICES))if(validId(item.id)&&validKey(item.key)){const channel={id:item.id,key:item.key,online:false,source:null,cache:null};channels.set(item.id,channel);openChannel(channel).catch(error=>lastError=error.message);}}catch{lastError="Saved device connections could not be restored";}
-rest("directory").then(entries=>{connected=true;register(entries);}).catch(error=>lastError=error.message);
+refreshDirectory(true).catch(()=>{});
 window.cloudTesting={stamp,csv,validId,safeName,validKey,privateIP,mergeEvent,receiveBatch,applyStatus,device,connect,configure,history,stopRecording};
 })();

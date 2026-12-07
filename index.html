@@ -15,6 +15,13 @@
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.settings-grid .full{grid-column:1/-1}.settings-grid input,.settings-grid select{width:100%}.settings-switch{display:flex;align-items:center;gap:10px;margin-top:3px}.settings-switch input{width:18px;height:18px}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}.settings-note{font-size:13px;color:var(--muted);margin-top:17px}.settings-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
 .single-charts,#all-device-charts{display:grid;gap:18px}.single-charts[hidden],#all-device-charts[hidden]{display:none}.all-device-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.all-device-plots>div{min-width:0}.settings-panel{max-width:650px}.settings-divider{margin:28px 0 22px;border:0;border-top:1px solid var(--line)}@media(max-width:1100px){.all-device-plots{grid-template-columns:1fr}}
 </style>
+<style>
+/* UI polish informed by unslop, Damir Sokolovsky (@heydamir), CC BY 4.0. */
+.page-top{margin-bottom:24px}.live-grid{gap:24px}.panel{border-radius:12px}.panel-head{padding:20px;gap:12px;align-items:flex-start}.panel-head h2{font-size:17px;line-height:24px}.panel-head p{margin-top:6px;font-variant-numeric:tabular-nums}.capture{padding:24px}.capture-metrics{text-align:right}.manual{padding:20px}.input-row{gap:8px}.input-row input{flex:1;width:0;min-width:0}.input-row button{flex:none}.icon-button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;padding:10px;border-radius:8px;color:var(--teal);background:#f0f8f6;border-color:#c5ddd8}.icon-button svg{width:18px;height:18px;display:block}.icon-button:hover:not(:disabled){background:#e1f0ec;border-color:#88b9ae}
+.devices{padding:12px;display:grid;gap:8px}.device{padding:16px;border:1px solid var(--line);border-radius:8px;background:#fff}.device:last-child{border:1px solid var(--line)}.device.active{border-color:#9bc9be;background:#f5faf8;border-radius:8px}.device-top{gap:12px;align-items:center}.device-select{font-weight:600}.device-meta{margin-top:8px;font-variant-numeric:tabular-nums}.device-state{margin-top:12px;align-items:center;gap:8px}.device-state>span:first-child{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:5px;background:#f0f2f4;color:#58656e;font-size:12px;font-weight:600}.device-state>span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.device-state>.state-streaming{background:#e8f5ef!important;color:#146044!important}.device-state>.state-discovered{background:#eaf1fb!important;color:#295d9d!important}.device-state>.state-calibrating,.device-state>.state-initializing{background:#fff3da!important;color:#855500!important}.device-state>.state-error{background:#fcece9!important;color:#9c3930!important}.pair-button{min-height:32px;border-radius:6px}.pair-foot{padding:16px 20px;background:#fafcfc;border-radius:0 0 12px 12px;line-height:20px}.chart-toolbar{min-height:40px}.all-device-plots{gap:16px}.all-device-plots .chart-head{padding-top:20px}.all-device-plots .legend{gap:20px}.chart-note{padding-bottom:16px}
+@media(max-width:1100px){.live-grid{gap:16px}.capture{padding:20px}.panel-head,.manual{padding:16px}.devices{padding:8px}.device{padding:12px}.all-device-plots{gap:8px}}
+@media(max-width:650px){.capture{padding:20px}.capture-metrics{width:100%;justify-content:space-between;text-align:left}.panel-head,.manual{padding:20px}.devices{padding:12px}.device{padding:16px}}
+</style>
 </head>
 <body>
 <div class="layout" id="workspace">
@@ -33,10 +40,10 @@
     </section>
     <section class="section" id="tab-live" aria-label="Live collection">
       <div class="live-grid">
-        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Available ESP devices</h2><p id="pair-summary">No devices connected</p></div><button id="discover-button">Discover</button></div>
-          <form class="manual" id="manual-form"><label for="endpoint">IP address or device ID</label><div class="input-row"><input id="endpoint" placeholder="192.168.1.50 or 84f703412834" autocomplete="off" spellcheck="false" maxlength="48" required><button type="submit">Connect</button></div></form>
+        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Available ESP devices</h2><p id="pair-summary" aria-live="polite">Searching for devices</p></div><button id="discover-button" class="icon-button" aria-label="Refresh available ESP devices" title="Refresh available ESP devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 17.9 17"/></svg></button></div>
+          <form class="manual" id="manual-form"><label for="endpoint">IP address or device ID</label><div class="input-row"><input id="endpoint" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" maxlength="48" required><button type="submit">Connect</button></div></form>
           <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Click Discover, or enter an ESP IP address or device ID. Allow local-network access when your browser asks.</div></div>
-          <div class="pair-foot">Connect the boards to include in your recording.</div>
+          <div class="pair-foot">Auto refresh every 5 seconds. Connect boards to include them in your recording.</div>
         </section>
         <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="all">All devices</option></select></div>
           <div id="single-device-charts" class="single-charts">
@@ -98,9 +105,9 @@ function renderRecording() {
 function renderDevices() {
   const container = $("devices"), paired = state.devices.filter(device => device.paired);
   $("device-count").textContent = state.devices.length;
-  $("pair-summary").textContent = `${paired.length} connected · ${state.devices.filter(device => device.state === "STREAMING" && device.paired).length} streaming`;
-  $("discover-button").disabled = state.discovering || busy || ["recording","paused"].includes(state.recording.state); $("discover-button").textContent = state.discovering ? "Connecting…" : "Reconnect";
-  if (!state.devices.length) { container.replaceChildren(node("div", "Click Discover or connect using an ESP IP address or device ID.", "empty")); return; }
+  const summary = `${state.devices.filter(device => device.state !== "OFFLINE").length} available · ${paired.length} connected`; if ($("pair-summary").textContent !== summary) $("pair-summary").textContent = summary;
+  $("discover-button").disabled = state.discovering || busy; $("discover-button").setAttribute("aria-busy", String(!!state.discovering)); $("discover-button").title = state.discovering ? "Searching for ESP devices" : "Refresh available ESP devices";
+  if (!state.devices.length) { container.replaceChildren(node("div", state.discovering ? "Searching for ESP devices…" : "No IMU boards are online. Power on your boards; this list updates automatically.", "empty")); return; }
   container.replaceChildren();
   for (const device of state.devices) {
     const item = node("div", undefined, "device" + (device.device_id === selected ? " active" : ""));
@@ -110,7 +117,7 @@ function renderDevices() {
     pair.disabled = busy; pair.onclick = () => action("/api/pair", {device_id:device.device_id, paired:!device.paired});
     top.append(name, pair); item.append(top, node("div", `${device.host}${device.port ? ":" + device.port : ""}`, "device-meta mono"));
     const info = node("div", undefined, "device-state");
-    info.append(node("span", device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not connected"));
+    info.append(node("span", ({DISCOVERED:"Available",STREAMING:"Streaming",CALIBRATING:"Calibrating",INITIALIZING:"Starting",OFFLINE:"Offline",ERROR:"Error"})[device.state] || device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not connected"));
     item.append(info); if (device.error) item.title = device.error; container.append(item);
   }
   const selector = $("graph-device"), all = node("option", "All devices"); all.value = "all"; selector.replaceChildren(all);
