@@ -14,7 +14,7 @@ class Element {
 }
 function get(id){if(!elements.has(id)){const element=new Element();element.id=id;}return elements.get(id);}
 const document={getElementById:get,createElement:tag=>new Element(tag),querySelectorAll:()=>[],querySelector:()=>get("charts")};
-const ids=["020000000001","020000000002"],base={device_name:"imu-01",paired:true,host:"127.0.0.1",rate:50,state:"STREAMING",latest_age_s:0,status:{control_supported:true,wifi_supported:true,wifi_ssid:"test-network",settings:{sample_rate_hz:50,sda_gpio:1,scl_gpio:10}},latest:{accel_x:1,accel_y:2,accel_z:3,gyro_x:4,gyro_y:5,gyro_z:6}};
+const ids=["020000000001","020000000002"],base={device_name:"imu-01",paired:true,host:"127.0.0.1",rate:50,state:"STREAMING",latest_age_s:0,status:{control_supported:true,settings:{sample_rate_hz:50,sda_gpio:1,scl_gpio:10}},latest:{accel_x:1,accel_y:2,accel_z:3,gyro_x:4,gyro_y:5,gyro_z:6}};
 const fixture={devices:ids.map((device_id,index)=>({...base,device_id,device_name:"imu-0"+(index+1)})),points:[[1,1,2,3,4,5,6]],device_points:{[ids[0]]:[[1,1,2,3,4,5,6]],[ids[1]]:[[1000,2,3,4,5,6,7]]},calibrating:[],recording:{state:"stopped",name:"imu_20261207_120000_1234abcd.csv",rows:2},export:{state:"idle"}};
 let pickerResult="save",failWrite=false;
 const context={console,document,fixture,Map,URL,setTimeout,clearTimeout,ResizeObserver:class{observe(){}},
@@ -50,5 +50,5 @@ assert.deepEqual(events,["api","picker"]);assert.equal(writes.length,1);assert.m
 pickerResult="save";failWrite=true;
 await vm.runInContext('saveCsv(fixture.recording.name,true)',context);
 assert.match(get("notification").textContent,/Disk full/);assert.match(get("notification").textContent,/History/);
-console.log("Dashboard checks passed: separate all-device charts, single view, calibration freeze, Settings selection, preserved edits, private password clearing, Save As activation order, cancellation and disk errors.");
+console.log("Dashboard checks passed: separate all-device charts, single view, calibration freeze, Settings selection, preserved edits, Save As activation order, cancellation and disk errors.");
 })().catch(error=>{console.error(error);throw error;});

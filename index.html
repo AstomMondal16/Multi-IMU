@@ -238,7 +238,7 @@ async function poll(schedule = true) {
     if (state.export.state === "error" && previousExport !== "error") notify(state.export.error);
     if (!state.calibrating.length && (state.recording.state !== previousRecording || state.export.state !== previousExport)) { historySignature = ""; loadHistory(); }
     previousRecording = state.recording.state; previousExport = state.export.state;
-  } catch (error) { $("server-status").textContent = "Collector offline"; $("server-dot").style.background = "#a84134"; notify("Firebase connection error: " + error.message); }
+  } catch (error) { $("server-status").textContent = "Firebase unavailable"; $("server-dot").style.background = "#a84134"; notify("Firebase connection error: " + error.message); }
   finally { if (schedule) setTimeout(poll, 500); }
 }
 document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => showTab(button.dataset.tab));
@@ -274,7 +274,7 @@ async function saveCsv(name,stop = false,format = "csv") {
   try {
     // Open the picker during the click; awaiting the stop request loses user activation.
     if (window.showSaveFilePicker) {
-      try { handle=await window.showSaveFilePicker({suggestedName:format==="metadata"?name.replace(/\.csv$/, ".metadata.json"):format==="wide"?name.replace(/\.csv$/, "_wide.csv"):name,id:"imu-recordings",types:[{description:"CSV sensor data",accept:{"text/csv":[".csv"]}}]}); }
+      try { handle=await window.showSaveFilePicker({suggestedName:format==="metadata"?name.replace(/\.csv$/, ".metadata.json"):format==="wide"?name.replace(/\.csv$/, "_wide.csv"):name,id:"imu-recordings",types:format==="metadata"?[{description:"Recording information",accept:{"application/json":[".json"]}}]:[{description:"CSV sensor data",accept:{"text/csv":[".csv"]}}]}); }
       catch(error){if(error.name==="AbortError")cancelled=true;else throw error;}
     }
     await stopped;

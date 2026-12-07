@@ -9,8 +9,7 @@
         "registry": {
           "$device": {
             ".validate": "$device.matches(/^[0-9a-f]{12}$/) && newData.hasChildren(['device_name', 'ip'])"
-          },
-          ".validate": "newData.numChildren() <= 32"
+          }
         },
         "devices": {
           "$device": {
@@ -19,7 +18,15 @@
             },
             "stream": {
               "$slot": {
-                ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['v', 'device_id', 'boot_id', 'samples', 'batch_id', 'server_received_ms']) && newData.child('samples').numChildren() <= 100 && newData.child('device_id').val() === $device"
+                ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['v', 'device_id', 'boot_id', 'samples', 'batch_id', 'server_received_ms']) && newData.child('device_id').val() === $device",
+                "samples": {
+                  "$index": {
+                    ".validate": "$index.matches(/^([0-9]|[1-9][0-9])$/) && newData.hasChildren(['0','1','2','3','4','5','6','7'])",
+                    "$axis": {
+                      ".validate": "$axis.matches(/^[0-7]$/) && newData.isNumber()"
+                    }
+                  }
+                }
               }
             },
             ".validate": "$device.matches(/^[0-9a-f]{12}$/)",
@@ -32,8 +39,7 @@
             "ack": {
               ".validate": "newData.hasChildren(['command_id', 'boot_id', 'ok'])"
             }
-          },
-          ".validate": "newData.numChildren() <= 32"
+          }
         },
         ".validate": "newData.hasChildren(['registry', 'devices'])",
         "$other": {
@@ -46,7 +52,6 @@
       ".indexOn": [
         "server_received_ms"
       ],
-      ".validate": "newData.numChildren() <= 128",
       "$device": {
         ".write": "newData.exists()",
         ".validate": "$device.matches(/^[0-9a-f]{12}$/) && newData.hasChildren(['device_name','ip','server_received_ms']) && newData.child('device_name').isString() && newData.child('device_name').val().matches(/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/) && newData.child('ip').isString() && newData.child('ip').val().length <= 15 && newData.child('server_received_ms').isNumber() && newData.child('server_received_ms').val() >= now - 5000 && newData.child('server_received_ms').val() <= now + 1000",

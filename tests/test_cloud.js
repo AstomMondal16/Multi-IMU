@@ -30,7 +30,7 @@ const context={console,URL,Blob,Response,Date,Intl,Map,Promise,Uint32Array,Abort
  location:{href:"https://example.test/Multi-IMU/",pathname:"/Multi-IMU/"},window:{addEventListener(){}},WebSocket:Socket,EventSource:Events,IDBKeyRange:{only:value=>value},
  localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},
  indexedDB:{open(){const req={};queueMicrotask(()=>{req.result=db;req.onsuccess();});return req;}},
- fetch:async(url,options={})=>{requests.push({url,...options});const data=url.endsWith("/directory.json")?directory:initial;return{ok:true,status:options.method==="GET"?200:204,headers:{get:()=>null},json:async()=>structuredClone(data)};}
+ fetch:async(url,options={})=>{requests.push({url,...options});const data=new URL(url).pathname==="/directory.json"?directory:initial;return{ok:true,status:options.method==="GET"?200:204,headers:{get:()=>null},json:async()=>structuredClone(data)};}
 };
 vm.runInNewContext(source,context,{filename:"dashboard/cloud.js"});const api=context.window.cloudApi,t=context.window.cloudTesting;
 await new Promise(resolve=>setTimeout(resolve,0));
@@ -66,6 +66,9 @@ streams[0].emit("put",{path:"/devices/"+ids[0]+"/stream/4",data:batch(0,4)});sta
 badIdentity=true;await assert.rejects(()=>t.connect("020000000003"),/identity/);
 assert.throws(()=>t.mergeEvent({}, {path:"/__proto__/polluted",data:true}),/Invalid/);
 assert.equal(rules[".read"],false);assert.equal(rules[".write"],false);assert.equal(rules.collections[".read"],undefined);
+assert(!JSON.stringify(rules).includes("numChildren"));
+assert(!t.privateIP("10.0..1"));assert(!t.privateIP("010.0.0.1"));
+assert.match(rules.collections.$code.devices.$device.stream.$slot.samples.$index[".validate"],/hasChildren/);
 assert(requests.every(request=>request.url.startsWith("https://")));assert(requests.every(request=>!request.url.includes("/api/")));
 console.log("Cloud checks passed: LAN pairing/identity checks, private Firebase streams, two devices, calibration pause, command ACK, deduplication, millisecond acquisition timestamps, browser history, CSV/metadata export, reconnect and closed database root.");
 })().catch(error=>{console.error(error);throw error;});
