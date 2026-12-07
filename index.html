@@ -71,7 +71,7 @@ async function action(path, body) {
   if (busy) return;
   busy = true; renderRecording(); if (currentTab === "settings") renderSettings();
   let ok = false;
-  try { await api(path, body); ok = true; notify(""); if (path === "/api/manual") notify("Connecting to the device."); }
+  try { await api(path, body); ok = true; notify(""); }
   catch (error) { notify(error.message); }
   finally { busy = false; await poll(false); }
   return ok;
@@ -85,7 +85,7 @@ function showTab(tab) {
 function renderRecording() {
   const recording = state.recording, active = ["recording", "paused"].includes(recording.state), stopping = recording.state === "stopping";
   const paired = state.devices.filter(device => device.paired);
-  $("record-label").textContent = ({idle:"Ready to record", recording:"Recording in progress", paused:"Paused for calibration", stopping:"Finishing recording", stopped:"Recording saved"})[recording.state] || "Ready to record";
+  $("record-label").textContent = ({idle:"Ready to record", recording:"Recording in progress", paused:"Paused for calibration", stopping:"Finishing recording", stopped:"Recording stopped"})[recording.state] || "Ready to record";
   $("record-dot").classList.toggle("on", active);
   $("record-file").textContent = recording.name || (paired.length ? `${paired.length} connected device${paired.length === 1 ? "" : "s"} · CSV with millisecond timestamps` : "Connect a device to begin a collection session.");
   $("record-file").title = recording.name || "";

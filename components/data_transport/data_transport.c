@@ -439,6 +439,7 @@ esp_err_t data_transport_start(void)
     if (error == ESP_OK) error = mdns_hostname_set(hostname);
     if (error != ESP_OK) ESP_LOGW(TAG, "mDNS unavailable; pair using the device IP address");
     esp_log_level_set("HTTP_CLIENT", ESP_LOG_WARN);
+    ESP_LOGI(TAG, "Firebase destination: %s", CONFIG_IMU_FIREBASE_DATABASE_URL);
     ESP_LOGI(TAG, "Firebase relay starting; device_id=%s; browser pairing on port 81; no typed code", device_id);
     if (xTaskCreate(transport_task, "firebase_transport", 8192, NULL, 3, NULL) != pdPASS) return ESP_ERR_NO_MEM;
     started = true;
