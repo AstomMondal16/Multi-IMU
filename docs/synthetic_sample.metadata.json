@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "description": "Fabricated examples only. No physical hardware was used. Device 2 sequence 2 is deliberately missing.",
+  "software_version": "1.0.0",
+  "protocol_version": 1,
+  "started_utc": "2026-12-07T12:00:00+00:00",
+  "ended_utc": "2026-12-07T12:00:00.025000+00:00",
+  "timezone": {"name": "Asia/Calcutta", "utc_offset_at_start": "+0530", "timestamp_format": "%d-%m-%Y %H:%M:%S.%f%z"},
+  "units": {"acceleration": "m/s^2", "angular_velocity": "deg/s", "sample_time_us": "us since each device boot"},
+  "devices": [
+    {"device_id": "020000000001", "device_name": "synthetic-01", "settings": {"sensor": "MPU-6050", "address": 104, "sample_rate_hz": 100, "accel_range_g": 4, "gyro_range_dps": 500}, "calibration_status": "GYRO_BIAS"},
+    {"device_id": "020000000002", "device_name": "synthetic-02", "settings": {"sensor": "MPU-6050", "address": 104, "sample_rate_hz": 100, "accel_range_g": 4, "gyro_range_dps": 500}, "calibration_status": "GYRO_BIAS"}
+  ],
+  "rows_written": 5,
+  "logger_queue_drops": 0
+}

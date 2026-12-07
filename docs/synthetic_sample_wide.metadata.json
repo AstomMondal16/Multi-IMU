@@ -1,0 +1,11 @@
+{
+  "raw_file": "synthetic_sample.csv",
+  "device_columns": [
+    "020000000001",
+    "020000000002"
+  ],
+  "tolerance_ms": 10,
+  "policy": "earliest unused host receipt anchors row; one measurement/device; no reuse/interpolation",
+  "simultaneous": false,
+  "rows": 3
+}

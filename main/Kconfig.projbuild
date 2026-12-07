@@ -1,0 +1,97 @@
+menu "Multi-IMU setup"
+
+config IMU_WIFI_SSID
+    string "Wi-Fi network name (2.4 GHz)"
+    default ""
+config IMU_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+config IMU_DEVICE_NAME
+    string "Device name"
+    default "imu-01"
+    help
+        Letters, numbers, underscore or hyphen. Also changeable from the webpage.
+config IMU_SDA_GPIO
+    int "SDA pin (GPIO number)"
+    range -1 21
+    default -1
+config IMU_SCL_GPIO
+    int "SCL pin (GPIO number)"
+    range -1 21
+    default -1
+config IMU_LOG_EVERY_SAMPLE
+    bool "Print every transmitted sample in serial monitor (slower)"
+    default n
+    help
+        Otherwise print a sample about once per second. Boot, Wi-Fi and calibration logs are always printed.
+
+menu "Firebase connection"
+config IMU_FIREBASE_API_KEY
+    string "Firebase web API key"
+    default "AIzaSyA1e33k9axzsI4BMjuI9Ow6hOHPq98yaQE"
+config IMU_FIREBASE_DATABASE_URL
+    string "Realtime Database HTTPS URL (without trailing slash)"
+    default "https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app"
+config IMU_FIREBASE_EMAIL
+    string "Collection account email"
+    default ""
+config IMU_FIREBASE_PASSWORD
+    string "Collection account password"
+    default ""
+endmenu
+
+endmenu
+
+# Fixed defaults; runtime name/rate/pins/transfer controls live on the webpage.
+config IMU_I2C_CLOCK_HZ
+    int
+    default 400000
+config IMU_I2C_ADDRESS
+    hex
+    default 0x68
+config IMU_SAMPLE_RATE_HZ
+    int
+    default 50
+config IMU_ACCEL_RANGE_G
+    int
+    default 2
+config IMU_GYRO_RANGE_DPS
+    int
+    default 250
+config IMU_CALIBRATION_SAMPLES
+    int
+    default 200
+config IMU_TRANSPORT_PORT
+    int
+    default 8765
+config IMU_DISCOVERY_PORT
+    int
+    default 5353
+config IMU_QUEUE_LENGTH
+    int
+    default 128
+config IMU_SEND_TIMEOUT_MS
+    int
+    default 250
+config IMU_TX_LOG_EVERY_N_SAMPLES
+    int
+    default 1 if IMU_LOG_EVERY_SAMPLE
+    default 50
+config IMU_WIFI_RETRY_MIN_S
+    int
+    default 1
+config IMU_WIFI_RETRY_MAX_S
+    int
+    default 30
+config IMU_RETRY_DELAY_S
+    int
+    default 3
+config IMU_RETRY_BATCH
+    int
+    default 3
+config IMU_RETRY_COOLDOWN_S
+    int
+    default 30
+config IMU_READ_FAILURE_LIMIT
+    int
+    default 5

@@ -1,0 +1,29 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "registry": {
+          "$device": {
+            ".validate": "newData.hasChildren(['device_name', 'ip'])"
+          }
+        },
+        "devices": {
+          "$device": {
+            "command": {
+              ".validate": "newData.hasChildren(['v', 'type', 'command_id', 'boot_id', 'expires_ms', 'settings']) && newData.child('v').val() === 1 && newData.child('type').val() === 'configure' && newData.child('expires_ms').isNumber() && newData.child('expires_ms').val() > now && newData.child('expires_ms').val() < now + 30000"
+            },
+            "stream": {
+              "$slot": {
+                ".validate": "$slot.matches(/^[0-7]$/) && newData.hasChildren(['v', 'device_id', 'boot_id', 'samples', 'batch_id', 'server_received_ms']) && newData.child('samples').numChildren() <= 100"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Local multi-device IMU collection, live measurements and recording history.">
+<title>Multi-IMU | Motion data collection</title>
+<style>
+:root{color-scheme:light;--ink:#172c36;--muted:#61717b;--line:#dde5e9;--teal:#087c74;--red:#c15c44;--blue:#5279b2;--paper:#f3f6f7}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",Arial,sans-serif}button,input,select{font:inherit}button,a,input,select{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:default;opacity:.45}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7dbdb8;outline-offset:3px}button,.button{border:1px solid var(--line);background:white;color:var(--ink);border-radius:6px;padding:8px 13px;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}button:hover:not(:disabled),.button:hover{background:#edf4f3;border-color:#b4ccca}.primary{background:var(--teal);border-color:var(--teal);color:white}.primary:hover:not(:disabled){background:#086860;border-color:#086860}.danger{background:#ab4337!important;border-color:#ab4337!important;color:white}.quiet{background:transparent}.muted{color:var(--muted)}.small{font-size:14px}.mono{font-family:Consolas,"Courier New",monospace;font-size:13px}.layout{display:grid;grid-template-columns:225px minmax(0,1fr);min-height:100vh}.sidebar{position:sticky;top:0;height:100vh;background:#162e3a;color:#e8f0f3;padding:30px 23px;display:flex;flex-direction:column}.brand{display:flex;gap:11px;align-items:center;font-size:22px;font-weight:650;letter-spacing:-.5px}.brand svg{width:34px;height:34px;color:#77c6b9}.brand-note{font-size:13px;color:#a5bbc5;margin:7px 0 35px}.nav{display:grid;gap:7px}.nav button{border:0;background:transparent;color:#bdcdd4;text-align:left;padding:11px 13px;font-size:15px;font-weight:500}.nav button.active{background:#264652;color:white}.nav button:hover{background:#25434e;color:white}.nav-count{float:right;font-size:13px;color:#a8c1ca}.sidebar-rule{border:0;border-top:1px solid #36505c;margin:25px 0}.profile{margin-top:auto;padding-top:25px;font-size:14px;color:#b9cbd2}.profile strong{display:block;color:#f5f8fa;font-size:17px;font-weight:600;margin-bottom:3px}.profile address{font-style:normal;margin-top:10px;line-height:1.7}.profile .affiliation{color:#e4eff1}.main{padding:32px 36px;max-width:1600px;width:100%;margin:0 auto;min-width:0}.page-top{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:25px}h1{font-size:30px;font-weight:650;letter-spacing:-.8px;line-height:1.25;margin:0 0 6px}h2{font-size:18px;font-weight:650;margin:0}h3{font-size:16px;margin:0}.subtitle{margin:0;color:var(--muted);font-size:14px}.local{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;white-space:nowrap}.dot{width:7px;height:7px;background:var(--teal);border-radius:50%;display:inline-block}.panel{background:white;border:1px solid var(--line);border-radius:9px}.capture{display:flex;align-items:center;gap:24px;padding:20px 23px;margin-bottom:25px}.record-label{display:flex;gap:10px;align-items:center;font-weight:650}.record-dot{width:9px;height:9px;border:2px solid #91a1a8;border-radius:50%}.record-dot.on{border:0;background:#b84b3e}.capture-description{font-size:13px;color:var(--muted);margin-top:5px;max-width:450px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.capture-metrics{display:flex;gap:24px;margin-left:auto}.metric strong{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}.metric span{font-size:13px;color:var(--muted)}.record-button{min-width:160px;padding:12px 16px;display:flex;gap:9px;justify-content:center;align-items:center}.record-icon{width:10px;height:10px;background:currentColor;border-radius:50%}.record-button.danger .record-icon{border-radius:1px}.live-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start}.panel-head{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:19px 20px;border-bottom:1px solid var(--line)}.panel-head p{margin:3px 0 0;font-size:13px;color:var(--muted)}.manual{padding:16px 18px;border-bottom:1px solid var(--line)}label{font-size:14px;font-weight:500;display:block;margin-bottom:7px}.input-row{display:flex;gap:7px}input,select{border:1px solid #ccd8dd;border-radius:5px;background:white;padding:9px 10px;color:var(--ink);font-size:14px;min-width:0}input{width:100%}input::placeholder{color:#89979e}.devices{padding:4px 10px;max-height:440px;overflow:auto}.device{padding:15px 9px;border-bottom:1px solid #edf1f3}.device:last-child{border:0}.device.active{background:#f0f7f5;border-radius:6px}.device-top{display:flex;align-items:center;justify-content:space-between;gap:7px}.device-select{border:0;background:none!important;padding:0;white-space:normal;text-align:left;font-size:15px}.device-meta{margin-top:4px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.device-state{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:10px;gap:8px}.state-streaming{color:var(--teal)}.state-error{color:#a84134}.pair-button{padding:5px 10px;font-size:13px}.pair-button.paired{border-color:#bfd6d1;color:#086a61;background:#eef7f4}.pair-foot{border-top:1px solid var(--line);padding:12px 18px;font-size:13px;color:var(--muted)}.empty{padding:35px 20px;text-align:center;color:var(--muted);font-size:14px}.empty strong{display:block;color:var(--ink);font-size:15px;font-weight:600;margin-bottom:6px}.charts{display:grid;gap:18px;min-width:0}.chart-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:-2px}.chart-toolbar select{max-width:270px}.chart-toolbar label{margin:0;color:var(--muted)}.chart-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px 0}.unit{font-size:13px;color:var(--muted)}.legend{display:flex;gap:25px;padding:9px 20px 0;font-size:14px;font-variant-numeric:tabular-nums}.legend span{white-space:nowrap}.axis-x{color:var(--red)}.axis-y{color:var(--teal)}.axis-z{color:var(--blue)}.graph{height:215px;position:relative;padding:0 8px}canvas{display:block;width:100%;height:100%}.chart-note{font-size:12px;color:var(--muted);padding:0 20px 13px}.workspace-foot{font-size:13px;color:var(--muted);margin-top:20px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}.section[hidden]{display:none}.section-title{margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px}.info-card{padding:22px}.info-card h2{margin-bottom:3px}.info-card dl{display:grid;grid-template-columns:1fr auto;gap:11px 15px;font-size:14px;margin:22px 0 0}.info-card dt{color:var(--muted)}.info-card dd{margin:0;text-align:right;overflow-wrap:anywhere;max-width:220px}.info-error{font-size:14px;color:#a84134;margin:16px 0 0}.history-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);background:#f9fbfc}th,td{padding:15px 20px;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border:0}.session-name{font-size:12px;color:var(--muted);display:block;margin-top:4px}.history-actions{display:flex;align-items:center;gap:8px}.history-actions a,.history-actions button{font-size:13px;padding:6px 10px}.notification{padding:12px 17px;border:1px solid #ebc7bf;background:#fff4f0;color:#8a392b;border-radius:6px;font-size:14px;margin-bottom:18px;overflow-wrap:anywhere}.notification[hidden]{display:none}.session-count{font-size:14px;color:var(--muted)}dialog{border:1px solid var(--line);border-radius:12px;padding:30px;max-width:500px;width:calc(100% - 36px);color:var(--ink);box-shadow:0 20px 70px #12263030}dialog::backdrop{background:#102a36a8}dialog h2{font-size:24px;margin-bottom:8px}.calibration-intro{color:var(--muted);font-size:14px;margin:0 0 22px}.cal-device{padding:16px 0;border-top:1px solid var(--line)}.cal-heading{display:flex;justify-content:space-between;gap:14px;font-size:15px}.cal-percent{color:var(--teal);font-weight:600}progress{width:100%;height:10px;display:block;margin:12px 0 9px;accent-color:var(--teal)}.cal-message{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.cal-cancel{margin-top:16px}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(min-width:1550px){.graph{height:250px}.live-grid{grid-template-columns:320px minmax(0,1fr)}}
+@media(max-width:1100px){.main{padding:25px}.layout{grid-template-columns:200px minmax(0,1fr)}.sidebar{padding:25px 18px}.live-grid{grid-template-columns:260px minmax(0,1fr);gap:16px}.capture{gap:16px;padding:18px}.capture-metrics{gap:15px}.metric strong{font-size:19px}.capture-description{max-width:250px}.legend{gap:14px;font-size:13px}.capture{flex-wrap:wrap}.capture-metrics{margin-left:auto}}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.sidebar{height:auto;position:static;padding:18px 22px;display:grid;grid-template-columns:1fr auto;gap:12px 20px}.brand-note{margin:4px 0 0}.nav{display:flex;grid-column:1/-1;gap:6px}.nav button{font-size:14px;padding:8px 12px}.nav-count{float:none;margin-left:8px}.profile{margin:0;padding:0;text-align:right;font-size:13px}.profile strong{font-size:15px}.profile address{margin:0;line-height:1.5}.sidebar-rule{display:none}.profile .affiliation{display:inline}.profile address{display:inline}.main{padding:22px}.live-grid{grid-template-columns:270px minmax(0,1fr)}.page-top{margin-bottom:20px}h1{font-size:27px}.capture-description{max-width:350px}}
+@media(max-width:650px){.sidebar{grid-template-columns:1fr}.profile{text-align:left;border-top:1px solid #36505c;padding-top:12px;display:flex;gap:5px 10px;flex-wrap:wrap;align-items:center}.profile strong{margin:0}.main{padding:18px 15px}.live-grid{grid-template-columns:1fr}.devices{max-height:260px}.capture{gap:16px}.capture-metrics{margin-left:auto}.capture .record-button{width:100%}.capture-description{max-width:240px}.local{display:none}.legend{font-size:14px;gap:18px}.graph{height:215px}.page-top h1{font-size:25px}.info-grid{grid-template-columns:1fr}th,td{padding:13px}.section-title{align-items:start}.chart-toolbar{flex-wrap:wrap}.chart-toolbar select{max-width:none;flex:1}.workspace-foot{font-size:12px}.history-actions{min-width:165px}}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.settings-grid .full{grid-column:1/-1}.settings-grid input,.settings-grid select{width:100%}.settings-switch{display:flex;align-items:center;gap:10px;margin-top:3px}.settings-switch input{width:18px;height:18px}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}.settings-note{font-size:13px;color:var(--muted);margin-top:17px}.settings-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="layout" id="workspace">
+  <aside class="sidebar">
+    <div><div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M2 18h7l4-10 7 19 5-13 3 4h4" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Multi-IMU</div><div class="brand-note">Cloud collection workspace</div></div>
+    <nav class="nav" aria-label="Workspace"><button class="active" data-tab="live" aria-current="page">Live collection</button><button data-tab="info">Device info <span id="device-count" class="nav-count">0</span></button><button data-tab="history">History <span id="history-count" class="nav-count">0</span></button></nav>
+    <footer class="profile"><hr class="sidebar-rule"><strong>Astom Mondal</strong><span>Project Associate</span><div class="affiliation">IITM</div><address>Tamil Nadu, India<br>PIN 600036</address></footer>
+  </aside>
+  <main class="main">
+    <header class="page-top"><div><h1>Motion data collection</h1><p class="subtitle">ESP32-C3 &amp; MPU-6050 · Multi-device acquisition</p></div><div class="local"><span class="dot" id="server-dot"></span><span id="server-status">Firebase relay</span></div></header>
+    <div class="notification" id="notification" role="status" aria-live="polite" hidden></div>
+    <section class="panel capture" aria-label="Recording controls">
+      <div><div class="record-label"><span class="record-dot" id="record-dot"></span><span id="record-label">Ready to record</span></div><div class="capture-description" id="record-file">Pair a device to begin a collection session.</div></div>
+      <div class="capture-metrics"><div class="metric"><strong id="duration">00:00</strong><span>Duration</span></div><div class="metric"><strong id="row-count">0</strong><span>Recorded rows</span></div></div>
+      <button class="primary record-button" id="record-button" disabled><span class="record-icon"></span><span id="record-button-text">Start recording</span></button>
+    </section>
+    <section class="section" id="tab-live" aria-label="Live collection">
+      <div class="live-grid">
+        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Device pairing</h2><p id="pair-summary">No devices paired</p></div><button id="discover-button">Discover</button></div>
+          <form class="manual" id="manual-form"><label for="endpoint">Registered device ID</label><div class="input-row"><input id="endpoint" placeholder="84f703412834" autocomplete="off" spellcheck="false" maxlength="80" required><button type="submit">Find</button></div></form>
+          <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Click Discover or enter a board's IP address. Connect Firebase to discover registered devices.</div></div>
+          <div class="pair-foot">Pair the boards to include in your recording.</div>
+        </section>
+        <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="">No device selected</option></select></div>
+          <section class="panel"><div class="chart-head"><h2>Acceleration</h2><span class="unit">m/s²</span></div><div class="legend" id="acc-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="acc-chart" role="img" aria-label="Live acceleration X, Y and Z against acquisition time"></canvas></div><div class="chart-note">Sensor acquisition time (s) · Gravity retained</div></section>
+          <section class="panel"><div class="chart-head"><h2>Angular velocity</h2><span class="unit">deg/s</span></div><div class="legend" id="gyro-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="gyro-chart" role="img" aria-label="Live gyroscope X, Y and Z against acquisition time"></canvas></div><div class="chart-note" id="graph-note">Pair a device to display live measurements.</div></section>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="tab-info" aria-label="Device information" hidden><div class="section-title"><div><h2>Device information</h2><p class="subtitle">Connection, calibration and acquisition details</p></div></div><div class="info-grid" id="device-info"></div></section>
+    <section class="section" id="tab-history" aria-label="Recording history" hidden><div class="section-title"><div><h2>Recording history</h2><p class="subtitle">Your latest 50 sessions, stored in this browser on this device</p></div><button id="history-refresh">Refresh history</button></div><div class="panel history-wrap"><table><thead><tr><th scope="col">Session</th><th scope="col">Devices</th><th scope="col">Rows</th><th scope="col">Duration</th><th scope="col">Files</th></tr></thead><tbody id="history-body"><tr><td colspan="5" class="empty">No recordings yet.</td></tr></tbody></table></div></section>
+    <footer class="workspace-foot"><span id="connection-summary">Waiting for devices</span><span id="output-folder" class="mono">Recordings stored on this device</span></footer>
+  </main>
+</div>
+<dialog id="calibration-dialog" aria-labelledby="calibration-title" aria-describedby="calibration-intro"><h2 id="calibration-title">Calibrating devices</h2><p id="calibration-intro" class="calibration-intro">Keep the sensors stationary. Recording, graphs and controls are paused. Everything resumes after calibration succeeds.</p><div id="calibration-devices" aria-live="polite"></div><button id="calibration-disconnect" class="quiet cal-cancel">Disconnect calibrating devices</button></dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title"><h2 id="settings-title">Device settings</h2><p class="subtitle" id="settings-device-label"></p><form id="settings-form"><div class="settings-grid" style="margin-top:20px"><div class="full"><label for="settings-name">Device name</label><input id="settings-name" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,31}" required></div><div class="full"><label for="settings-rate">Samples per second</label><select id="settings-rate"><option value="25">25 samples / second</option><option value="50" selected>50 samples / second (default)</option><option value="100">100 samples / second</option><option value="200">200 samples / second</option></select></div><div><label for="settings-sda">SDA GPIO</label><input id="settings-sda" type="number" min="0" max="21" required></div><div><label for="settings-scl">SCL GPIO</label><input id="settings-scl" type="number" min="0" max="21" required></div><label class="settings-switch full"><input id="settings-transfer" type="checkbox" role="switch" checked>Data transfer enabled</label></div><p class="settings-note">Settings apply for this boot. A restart restores menuconfig values. Rate or pin changes trigger calibration. Use GPIOs that match the physical wiring; GPIO11–19 are reserved.</p><div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit" class="primary" id="settings-apply">Apply settings</button></div></form></dialog>
+<script src="./dashboard/cloud.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const colors = ["#c15c44", "#087c74", "#5279b2"];
+let state = {devices: [], recording: {state: "idle"}, points: [], calibrating: [], export: {state: "idle"}};
+let selected = "", editing = "", currentTab = "live", busy = false, previousRecording = "idle", previousExport = "idle", lastError = "", historySignature = "", pollTicket = 0;
+const number = value => Number(value || 0).toLocaleString("en-IN");
+const duration = value => { const s = Math.floor(value || 0); return `${Math.floor(s / 60).toString().padStart(2,"0")}:${(s % 60).toString().padStart(2,"0")}`; };
+function node(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
+function notify(message) { $("notification").textContent = message; $("notification").hidden = !message; }
+async function api(path, body) { return window.cloudApi(path, body); }
+async function action(path, body) {
+  if (busy) return;
+  busy = true; renderRecording();
+  let ok = false;
+  try { await api(path, body); ok = true; notify(""); if (path === "/api/manual") notify("Device found in your Firebase registry."); }
+  catch (error) { notify(error.message); }
+  finally { busy = false; await poll(false); }
+  return ok;
+}
+function showTab(tab) {
+  currentTab = tab;
+  for (const name of ["live", "info", "history"]) $("tab-" + name).hidden = name !== tab;
+  document.querySelectorAll("[data-tab]").forEach(button => { button.classList.toggle("active", button.dataset.tab === tab); if (button.dataset.tab === tab) button.setAttribute("aria-current","page"); else button.removeAttribute("aria-current"); });
+  if (tab === "history") loadHistory(); if (tab === "live") drawCharts();
+}
+function renderRecording() {
+  const recording = state.recording, active = ["recording", "paused"].includes(recording.state), stopping = recording.state === "stopping";
+  const paired = state.devices.filter(device => device.paired);
+  $("record-label").textContent = ({idle:"Ready to record", recording:"Recording in progress", paused:"Paused for calibration", stopping:"Finishing recording", stopped:"Recording saved"})[recording.state] || "Ready to record";
+  $("record-dot").classList.toggle("on", active);
+  $("record-file").textContent = recording.name || (paired.length ? `${paired.length} paired device${paired.length === 1 ? "" : "s"} · CSV with millisecond timestamps` : "Pair a device to begin a collection session.");
+  $("record-file").title = recording.name || "";
+  $("duration").textContent = duration(recording.duration); $("row-count").textContent = number(recording.rows);
+  $("record-button-text").textContent = stopping ? "Saving…" : active ? "Stop recording" : "Start recording";
+  $("record-button").classList.toggle("danger", active);
+  $("record-button").disabled = busy || stopping || state.calibrating.length > 0 || (!active && (!paired.length || paired.some(device => !device.status) || !paired.some(device => device.state === "STREAMING" && device.status?.transfer_enabled !== false)));
+  if (recording.error) notify(recording.error);
+}
+function renderDevices() {
+  const container = $("devices"), paired = state.devices.filter(device => device.paired);
+  $("device-count").textContent = state.devices.length;
+  $("pair-summary").textContent = `${paired.length} paired · ${state.devices.filter(device => device.state === "STREAMING" && device.paired).length} streaming`;
+  $("discover-button").disabled = state.discovering || busy; $("discover-button").textContent = state.discovering ? "Searching…" : "Discover";
+  if (!state.devices.length) return;
+  container.replaceChildren();
+  for (const device of state.devices) {
+    const item = node("div", undefined, "device" + (device.device_id === selected ? " active" : ""));
+    const top = node("div", undefined, "device-top"), name = node("button", device.device_name, "device-select"), pair = node("button", device.paired ? "Paired" : "Pair", "pair-button" + (device.paired ? " paired" : ""));
+    name.onclick = () => { selected = device.device_id; poll(false); };
+    pair.setAttribute("aria-label", (device.paired ? "Disconnect " : "Pair ") + device.device_name);
+    pair.disabled = busy; pair.onclick = () => action("/api/pair", {device_id:device.device_id, paired:!device.paired});
+    top.append(name, pair); item.append(top, node("div", `${device.host}${device.port ? ":" + device.port : ""}`, "device-meta mono"));
+    const info = node("div", undefined, "device-state");
+    info.append(node("span", device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not paired"));
+    item.append(info); if (device.error) item.title = device.error; container.append(item);
+  }
+  const selector = $("graph-device"); selector.replaceChildren();
+  for (const device of state.devices) { const option = node("option", device.device_name + (device.paired ? " · paired" : "")); option.value = device.device_id; selector.append(option); }
+  selector.value = selected;
+}
+function renderInfo() {
+  const container = $("device-info"); container.replaceChildren();
+  if (!state.devices.length) { container.append(node("div", "Discover and pair a device to inspect its configuration.", "panel empty")); return; }
+  for (const device of state.devices) {
+    const status = device.status || {}, settings = status.settings || {}, sample = device.latest || {};
+    const card = node("article", undefined, "panel info-card"); card.append(node("h2", device.device_name), node("div", device.device_id, "mono muted"));
+    const controls = node("button", "Device settings"); controls.style.marginTop = "15px"; controls.disabled = !device.paired || !status.control_supported || busy || !["STREAMING","ERROR"].includes(device.state); controls.title = status.control_supported ? "Change name, rate, pins and transfer" : "Flash the updated firmware to enable webpage controls"; controls.onclick = () => editSettings(device); card.append(controls);
+    const fields = [["Connection", device.state], ["IP address", `${device.host}${device.port ? ":" + device.port : ""}`], ["Sensor", settings.sensor || "Awaiting connection"], ["Calibration", status.calibration_status || "Unknown"], ["Configured rate", settings.sample_rate_hz ? settings.sample_rate_hz + " Hz" : "—"], ["Received rate", device.rate.toFixed(1) + " Hz"], ["I²C address", settings.address === undefined ? "—" : "0x" + settings.address.toString(16)], ["SDA / SCL", settings.sda_gpio === undefined ? "—" : `${settings.sda_gpio} / ${settings.scl_gpio}`], ["Acceleration range", settings.accel_range_g ? `±${settings.accel_range_g} g` : "—"], ["Gyroscope range", settings.gyro_range_dps ? `±${settings.gyro_range_dps} deg/s` : "—"], ["Missing samples", number(device.missing)], ["Firmware queue drops", number(device.queue_drops)], ["Read / protocol errors", `${device.read_errors} / ${device.protocol_errors}`], ["Reboots observed", number(device.reboots)], ["Last sample", device.latest_age_s === null ? "No measurements" : `${device.latest_age_s.toFixed(1)} s ago`], ["Boot ID", sample.boot_id || status.boot_id || "—"]];
+    fields.splice(4, 0, ["Data transfer", status.transfer_enabled === false ? "Off" : "On"]);
+    const dl = node("dl"); for (const [label, value] of fields) dl.append(node("dt", label), node("dd", value)); card.append(dl); if (device.error) card.append(node("p", device.error, "info-error")); container.append(card);
+  }
+}
+function renderCalibration() {
+  const dialog = $("calibration-dialog"), blocked = state.calibrating.length > 0;
+  if (blocked) {
+    if (!dialog.open) dialog.showModal();
+    $("workspace").inert = true;
+    const container = $("calibration-devices"); container.replaceChildren();
+    for (const id of state.calibrating) {
+      const device = state.devices.find(item => item.device_id === id); if (!device) continue;
+      const status = device.status || {}, total = status.calibration_total, completed = status.calibration_completed;
+      const item = node("div", undefined, "cal-device"), header = node("div", undefined, "cal-heading"), known = total > 0 && Number.isInteger(completed);
+      header.append(node("strong", device.device_name), node("span", known ? Math.floor(completed / total * 100) + "%" : "In progress", "cal-percent"));
+      const progress = node("progress"); progress.max = known ? total : 1; if (known) progress.value = completed; progress.setAttribute("aria-label", device.device_name + " calibration progress");
+      const error = device.state === "ERROR" || device.state === "RECONNECTING";
+      item.append(header, progress, node("div", error ? device.error || "Waiting for the device to recover…" : known ? `${completed} of ${total} stationary samples · Keep the sensor still` : "Waiting for device progress. Older firmware shows an indeterminate bar.", "cal-message")); container.append(item);
+    }
+  } else { if (dialog.open) dialog.close(); $("workspace").inert = false; }
+}
+function drawChart(id, offset) {
+  const canvas = $(id), width = canvas.clientWidth, height = canvas.clientHeight; if (!width || !height) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2); canvas.width = width * ratio; canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d"); ctx.scale(ratio, ratio); ctx.clearRect(0, 0, width, height);
+  const points = state.points || [], margin = {left:55, right:19, top:17, bottom:31}, w = width - margin.left - margin.right, h = height - margin.top - margin.bottom;
+  let min = -1, max = 1;
+  if (points.length) { min = Infinity; max = -Infinity; for (const point of points) for (let axis = 0; axis < 3; axis++) { min = Math.min(min, point[offset + axis]); max = Math.max(max, point[offset + axis]); } const padding = Math.max((max - min) * .12, .05); min -= padding; max += padding; }
+  ctx.font = '12px "Segoe UI",Arial,sans-serif'; ctx.lineWidth = 1;
+  for (let tick = 0; tick < 5; tick++) { const y = margin.top + tick / 4 * h; ctx.strokeStyle = "#e9eef1"; ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(width - margin.right, y); ctx.stroke(); ctx.fillStyle = "#788891"; ctx.textAlign = "right"; ctx.fillText((max - tick / 4 * (max - min)).toFixed(2), margin.left - 9, y + 4); }
+  if (!points.length) { ctx.fillStyle = "#788891"; ctx.textAlign = "center"; ctx.fillText("Waiting for live measurements", margin.left + w / 2, margin.top + h / 2); return; }
+  const first = points[0][0], last = Math.max(points[points.length - 1][0], first + .01), device = state.devices.find(item => item.device_id === selected), period = 1 / (device?.status?.settings?.sample_rate_hz || 100);
+  for (let tick = 0; tick <= 4; tick++) { ctx.fillStyle = "#788891"; ctx.textAlign = "center"; ctx.fillText((first + tick / 4 * (last - first)).toFixed(1), margin.left + tick / 4 * w, height - 10); }
+  ctx.save(); ctx.beginPath(); ctx.rect(margin.left, margin.top, w, h); ctx.clip();
+  for (let axis = 0; axis < 3; axis++) { ctx.strokeStyle = colors[axis]; ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = 0; i < points.length; i++) { const point = points[i], x = margin.left + (point[0] - first) / (last - first) * w, y = margin.top + (max - point[offset + axis]) / (max - min) * h; if (i === 0 || point[0] - points[i - 1][0] > period * 2.5) ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke(); }
+  ctx.restore();
+}
+function drawCharts() { if (state.calibrating.length || currentTab !== "live") return; drawChart("acc-chart",1); drawChart("gyro-chart",4); }
+function renderReadings() {
+  const device = state.devices.find(item => item.device_id === selected), sample = device?.latest;
+  for (const [element, prefix] of [["acc-values","accel"],["gyro-values","gyro"]]) [...$(element).children].forEach((span,index) => { const axis = ["x","y","z"][index]; span.textContent = `${axis.toUpperCase()} ${sample ? sample[prefix + "_" + axis].toFixed(3) : "—"}`; });
+  $("graph-note").textContent = device ? `${state.points.length} recent samples · ${device.status?.transfer_enabled === false ? "Data transfer off" : device.state === "STREAMING" ? "Live" : "Last available data"}${device.latest_age_s === null ? "" : ` · Last sample ${device.latest_age_s.toFixed(1)} s ago`}` : "Pair a device to display live measurements.";
+}
+async function loadHistory() {
+  if (state.calibrating.length) return;
+  try {
+    const {sessions} = await api("/api/history"); $("history-count").textContent = sessions.length;
+    const signature = JSON.stringify(sessions); if (signature === historySignature) return; historySignature = signature;
+    const body = $("history-body"); body.replaceChildren();
+    if (!sessions.length) { const row = node("tr"), cell = node("td", "No recordings yet. Start a collection session to create your first CSV.", "empty"); cell.colSpan = 5; row.append(cell); body.append(row); }
+    for (const session of sessions) {
+      const row = node("tr"), title = node("td"), date = session.started ? new Date(session.started).toLocaleString("en-IN", {dateStyle:"medium",timeStyle:"medium"}) : "Session";
+      title.append(node("strong", date), node("span", session.name, "session-name mono")); if (session.error) title.append(node("div", session.error, "state-error small"));
+      row.append(title, node("td", session.devices.join(", ") || "—"), node("td", session.rows === null ? "—" : number(session.rows)), node("td", session.duration === null ? "—" : duration(session.duration)));
+      const cell = node("td"), actions = node("div", undefined, "history-actions");
+      if (session.active) actions.append(node("span", "Recording…", "muted"));
+      else {
+        const csv = node("a", "CSV", "button"); csv.href = "#"; csv.onclick = event => { event.preventDefault(); window.cloudDownload(session.name); }; actions.append(csv);
+        if (session.wide) { const wide = node("a", "Wide CSV", "button"); wide.href = "/files/" + encodeURIComponent(session.name.replace(/\.csv$/, "_wide.csv")); actions.append(wide); }
+        else { const wide = node("button", "Export wide"); wide.disabled = state.export.state === "working"; wide.onclick = () => action("/api/export", {name:session.name}); actions.append(wide); }
+        if (session.metadata) { const metadata = node("a", "Info", "button"); metadata.href = "#"; metadata.onclick = event => { event.preventDefault(); window.cloudDownload(session.name,"info"); }; metadata.setAttribute("aria-label", "Download session metadata"); actions.append(metadata); }
+      }
+      cell.append(actions); row.append(cell); body.append(row);
+    }
+  } catch (error) { notify(error.message); }
+}
+async function poll(schedule = true) {
+  const ticket = ++pollTicket;
+  try {
+    const next = await api("/api/state?device=" + encodeURIComponent(selected));
+    if (ticket !== pollTicket) return;
+    state = next;
+    if (!state.devices.some(device => device.device_id === selected)) selected = (state.devices.find(device => device.paired) || state.devices[0])?.device_id || "";
+    renderCalibration(); renderRecording();
+    if (!state.calibrating.length) { renderDevices(); if (currentTab === "info") renderInfo(); renderReadings(); drawCharts(); }
+    $("connection-summary").textContent = `${state.devices.filter(device => device.paired).length} paired · ${state.devices.filter(device => device.paired && device.state === "STREAMING").length} streaming · ${number(state.recording.drops)} logger drops`;
+    $("output-folder").textContent = state.output_folder; $("output-folder").title = state.output_folder;
+    $("server-status").textContent = state.connected ? "Firebase connected" : "Firebase not connected"; $("server-dot").style.background = "#087c74";
+    if (state.error && state.error !== lastError) { notify(state.error); lastError = state.error; }
+    if (state.export.state === "error" && previousExport !== "error") notify(state.export.error);
+    if (!state.calibrating.length && (state.recording.state !== previousRecording || state.export.state !== previousExport)) { historySignature = ""; loadHistory(); }
+    previousRecording = state.recording.state; previousExport = state.export.state;
+  } catch (error) { $("server-status").textContent = "Collector offline"; $("server-dot").style.background = "#a84134"; notify("Cloud connection error: " + error.message); }
+  finally { if (schedule) setTimeout(poll, 500); }
+}
+document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => showTab(button.dataset.tab));
+$("discover-button").onclick = () => action("/api/discover", {});
+$("manual-form").onsubmit = event => { event.preventDefault(); action("/api/manual", {endpoint:$("endpoint").value.trim()}); };
+$("record-button").onclick = () => action("/api/record", {recording:!["recording","paused"].includes(state.recording.state)});
+$("graph-device").onchange = () => { selected = $("graph-device").value; poll(false); };
+$("history-refresh").onclick = () => { historySignature = ""; loadHistory(); };
+$("calibration-dialog").addEventListener("cancel", event => event.preventDefault());
+$("calibration-disconnect").onclick = async () => { for (const id of [...state.calibrating]) await action("/api/pair", {device_id:id, paired:false}); };
+function editSettings(device) { editing = device.device_id; const settings = device.status.settings; $("settings-device-label").textContent = `${device.device_name} · ${device.host}`; $("settings-name").value = device.device_name; $("settings-rate").value = settings.sample_rate_hz; $("settings-sda").value = settings.sda_gpio; $("settings-scl").value = settings.scl_gpio; $("settings-transfer").checked = device.status.transfer_enabled !== false; $("settings-dialog").showModal(); }
+$("settings-cancel").onclick = () => $("settings-dialog").close();
+$("settings-form").onsubmit = async event => { event.preventDefault(); $("settings-apply").disabled = true; const ok = await action("/api/settings", {device_id:editing, settings:{device_name:$("settings-name").value, sample_rate_hz:Number($("settings-rate").value), sda_gpio:Number($("settings-sda").value), scl_gpio:Number($("settings-scl").value), transfer_enabled:$("settings-transfer").checked}}); $("settings-apply").disabled = false; if (ok) $("settings-dialog").close(); };
+new ResizeObserver(drawCharts).observe($("acc-chart").parentElement);
+loadHistory(); poll();
+</script>
+</body>
+</html>
