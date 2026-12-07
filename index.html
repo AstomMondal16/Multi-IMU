@@ -138,11 +138,11 @@ function renderCalibration() {
     for (const id of state.calibrating) {
       const device = state.devices.find(item => item.device_id === id); if (!device) continue;
       const status = device.status || {}, total = status.calibration_total, completed = status.calibration_completed;
-      const item = node("div", undefined, "cal-device"), header = node("div", undefined, "cal-heading"), known = total > 0 && Number.isInteger(completed);
+      const item = node("div", undefined, "cal-device"), header = node("div", undefined, "cal-heading"), known = status.state === "CALIBRATING" && total > 0 && Number.isInteger(completed);
       header.append(node("strong", device.device_name), node("span", known ? Math.floor(completed / total * 100) + "%" : "In progress", "cal-percent"));
       const progress = node("progress"); progress.max = known ? total : 1; if (known) progress.value = completed; progress.setAttribute("aria-label", device.device_name + " calibration progress");
       const error = device.state === "ERROR" || device.state === "RECONNECTING";
-      item.append(header, progress, node("div", error ? device.error || "Waiting for the device to recover…" : known ? `${completed} of ${total} stationary samples · Keep the sensor still` : "Waiting for device progress. Older firmware shows an indeterminate bar.", "cal-message")); container.append(item);
+      item.append(header, progress, node("div", error ? device.error || "Waiting for the device to recover…" : known ? `${completed} of ${total} stationary samples · Keep the sensor still` : "Waiting for fresh calibration progress from the device.", "cal-message")); container.append(item);
     }
   } else { if (dialog.open) dialog.close(); $("workspace").inert = false; }
 }

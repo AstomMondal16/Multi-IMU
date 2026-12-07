@@ -36,6 +36,13 @@ assert.equal(get("all-device-charts").children[1].children[0].children[0].textCo
 drawn.length=0;vm.runInContext('selected="020000000001";drawCharts();',context);
 assert.deepEqual(drawn,["acc-chart","gyro-chart"]);
 drawn.length=0;vm.runInContext('state.calibrating=["020000000001"];drawCharts();state.calibrating=[];',context);assert.equal(drawn.length,0);
+vm.runInContext('state.calibrating=["020000000001"];state.devices[0].status={...state.devices[0].status,state:"STREAMING",calibration_completed:200,calibration_total:200};renderCalibration();',context);
+assert.equal(get("calibration-devices").children[0].children[0].children[1].textContent,"In progress");
+vm.runInContext('state.devices[0].status={...state.devices[0].status,state:"CALIBRATING",calibration_completed:50};renderCalibration();',context);
+assert.equal(get("calibration-devices").children[0].children[1].value,50);
+assert.equal(get("workspace").inert,true);
+vm.runInContext('state.devices[0].status={...state.devices[0].status,state:"STREAMING"};state.calibrating=[];renderCalibration();',context);
+assert.equal(get("workspace").inert,false);
 
 vm.runInContext('editSettings(state.devices[1]);',context);
 assert.equal(get("tab-settings").hidden,false);assert.equal(get("settings-device").value,ids[1]);assert.equal(get("settings-rate").value,50);
