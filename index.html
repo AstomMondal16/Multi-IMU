@@ -18,39 +18,38 @@
 <body>
 <div class="layout" id="workspace">
   <aside class="sidebar">
-    <div><div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M2 18h7l4-10 7 19 5-13 3 4h4" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Multi-IMU</div><div class="brand-note">Cloud collection workspace</div></div>
+    <div><div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M2 18h7l4-10 7 19 5-13 3 4h4" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>Multi-IMU</div><div class="brand-note">Local collection workspace</div></div>
     <nav class="nav" aria-label="Workspace"><button class="active" data-tab="live" aria-current="page">Live collection</button><button data-tab="info">Device info <span id="device-count" class="nav-count">0</span></button><button data-tab="history">History <span id="history-count" class="nav-count">0</span></button></nav>
     <footer class="profile"><hr class="sidebar-rule"><strong>Astom Mondal</strong><span>Project Associate</span><div class="affiliation">IITM</div><address>Tamil Nadu, India<br>PIN 600036</address></footer>
   </aside>
   <main class="main">
-    <header class="page-top"><div><h1>Motion data collection</h1><p class="subtitle">ESP32-C3 &amp; MPU-6050 · Multi-device acquisition</p></div><div class="local"><span class="dot" id="server-dot"></span><span id="server-status">Firebase relay</span></div></header>
+    <header class="page-top"><div><h1>Motion data collection</h1><p class="subtitle">ESP32-C3 &amp; MPU-6050 · Multi-device acquisition</p></div><div class="local"><span class="dot" id="server-dot"></span><span id="server-status">Local collector</span></div></header>
     <div class="notification" id="notification" role="status" aria-live="polite" hidden></div>
     <section class="panel capture" aria-label="Recording controls">
-      <div><div class="record-label"><span class="record-dot" id="record-dot"></span><span id="record-label">Ready to record</span></div><div class="capture-description" id="record-file">Pair a device to begin a collection session.</div></div>
+      <div><div class="record-label"><span class="record-dot" id="record-dot"></span><span id="record-label">Ready to record</span></div><div class="capture-description" id="record-file">Connect a device to begin a collection session.</div></div>
       <div class="capture-metrics"><div class="metric"><strong id="duration">00:00</strong><span>Duration</span></div><div class="metric"><strong id="row-count">0</strong><span>Recorded rows</span></div></div>
       <button class="primary record-button" id="record-button" disabled><span class="record-icon"></span><span id="record-button-text">Start recording</span></button>
     </section>
     <section class="section" id="tab-live" aria-label="Live collection">
       <div class="live-grid">
-        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Device pairing</h2><p id="pair-summary">No devices paired</p></div><button id="discover-button">Reconnect</button></div>
-          <form class="manual" id="manual-form"><label for="endpoint">Board pairing code</label><div class="input-row"><input id="endpoint" placeholder="Paste the code from the ESP32 serial monitor" autocomplete="off" spellcheck="false" maxlength="48" required><button type="submit">Connect</button></div></form>
-          <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Enter your board's pairing code to display its live readings. No account needed.</div></div>
-          <div class="pair-foot">Pair the boards to include in your recording.</div>
+        <section class="panel" aria-labelledby="pair-title"><div class="panel-head"><div><h2 id="pair-title">Devices on your Wi-Fi</h2><p id="pair-summary">No devices connected</p></div><button id="discover-button">Discover</button></div>
+          <form class="manual" id="manual-form"><label for="endpoint">IP address or device ID</label><div class="input-row"><input id="endpoint" placeholder="192.168.1.50 or 84f703412834" autocomplete="off" spellcheck="false" maxlength="48" required><button type="submit">Connect</button></div></form>
+          <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Boards on this Wi-Fi appear automatically. Click Connect, or enter an IP address or device ID.</div></div>
+          <div class="pair-foot">Connect the boards to include in your recording.</div>
         </section>
         <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="">No device selected</option></select></div>
           <section class="panel"><div class="chart-head"><h2>Acceleration</h2><span class="unit">m/s²</span></div><div class="legend" id="acc-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="acc-chart" role="img" aria-label="Live acceleration X, Y and Z against acquisition time"></canvas></div><div class="chart-note">Sensor acquisition time (s) · Gravity retained</div></section>
-          <section class="panel"><div class="chart-head"><h2>Angular velocity</h2><span class="unit">deg/s</span></div><div class="legend" id="gyro-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="gyro-chart" role="img" aria-label="Live gyroscope X, Y and Z against acquisition time"></canvas></div><div class="chart-note" id="graph-note">Pair a device to display live measurements.</div></section>
+          <section class="panel"><div class="chart-head"><h2>Angular velocity</h2><span class="unit">deg/s</span></div><div class="legend" id="gyro-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="gyro-chart" role="img" aria-label="Live gyroscope X, Y and Z against acquisition time"></canvas></div><div class="chart-note" id="graph-note">Connect a device to display live measurements.</div></section>
         </div>
       </div>
     </section>
     <section class="section" id="tab-info" aria-label="Device information" hidden><div class="section-title"><div><h2>Device information</h2><p class="subtitle">Connection, calibration and acquisition details</p></div></div><div class="info-grid" id="device-info"></div></section>
-    <section class="section" id="tab-history" aria-label="Recording history" hidden><div class="section-title"><div><h2>Recording history</h2><p class="subtitle">Your latest 50 sessions, stored in this browser on this device</p></div><button id="history-refresh">Refresh history</button></div><div class="panel history-wrap"><table><thead><tr><th scope="col">Session</th><th scope="col">Devices</th><th scope="col">Rows</th><th scope="col">Duration</th><th scope="col">Files</th></tr></thead><tbody id="history-body"><tr><td colspan="5" class="empty">No recordings yet.</td></tr></tbody></table></div></section>
+    <section class="section" id="tab-history" aria-label="Recording history" hidden><div class="section-title"><div><h2>Recording history</h2><p class="subtitle">Your latest 50 sessions, saved in the recordings folder on this computer</p></div><button id="history-refresh">Refresh history</button></div><div class="panel history-wrap"><table><thead><tr><th scope="col">Session</th><th scope="col">Devices</th><th scope="col">Rows</th><th scope="col">Duration</th><th scope="col">Files</th></tr></thead><tbody id="history-body"><tr><td colspan="5" class="empty">No recordings yet.</td></tr></tbody></table></div></section>
     <footer class="workspace-foot"><span id="connection-summary">Waiting for devices</span><span id="output-folder" class="mono">Recordings stored on this device</span></footer>
   </main>
 </div>
 <dialog id="calibration-dialog" aria-labelledby="calibration-title" aria-describedby="calibration-intro"><h2 id="calibration-title">Calibrating devices</h2><p id="calibration-intro" class="calibration-intro">Keep the sensors stationary. Recording, graphs and controls are paused. Everything resumes after calibration succeeds.</p><div id="calibration-devices" aria-live="polite"></div><button id="calibration-disconnect" class="quiet cal-cancel">Disconnect calibrating devices</button></dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title"><h2 id="settings-title">Device settings</h2><p class="subtitle" id="settings-device-label"></p><form id="settings-form"><div class="settings-grid" style="margin-top:20px"><div class="full"><label for="settings-name">Device name</label><input id="settings-name" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,31}" required></div><div class="full"><label for="settings-rate">Samples per second</label><select id="settings-rate"><option value="25">25 samples / second</option><option value="50" selected>50 samples / second (default)</option><option value="100">100 samples / second</option><option value="200">200 samples / second</option></select></div><div><label for="settings-sda">SDA GPIO</label><input id="settings-sda" type="number" min="0" max="21" required></div><div><label for="settings-scl">SCL GPIO</label><input id="settings-scl" type="number" min="0" max="21" required></div><label class="settings-switch full"><input id="settings-transfer" type="checkbox" role="switch" checked>Data transfer enabled</label></div><p class="settings-note">Settings apply for this boot. A restart restores menuconfig values. Rate or pin changes trigger calibration. Use GPIOs that match the physical wiring; GPIO11–19 are reserved.</p><div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit" class="primary" id="settings-apply">Apply settings</button></div></form></dialog>
-<script src="./dashboard/cloud.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -61,12 +60,15 @@ const number = value => Number(value || 0).toLocaleString("en-IN");
 const duration = value => { const s = Math.floor(value || 0); return `${Math.floor(s / 60).toString().padStart(2,"0")}:${(s % 60).toString().padStart(2,"0")}`; };
 function node(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
 function notify(message) { $("notification").textContent = message; $("notification").hidden = !message; }
-async function api(path, body) { return window.cloudApi(path, body); }
+async function api(path, body) {
+  const response = await fetch(path, {method:body === undefined ? "GET" : "POST", headers:body === undefined ? {} : {"Content-Type":"application/json"}, body:body === undefined ? undefined : JSON.stringify(body), cache:"no-store"});
+  const result = await response.json(); if (!response.ok) throw new Error(result.error || "Local request failed"); return result;
+}
 async function action(path, body) {
   if (busy) return;
   busy = true; renderRecording();
   let ok = false;
-  try { await api(path, body); ok = true; notify(""); if (path === "/api/manual") notify("Device found in your Firebase registry."); }
+  try { await api(path, body); ok = true; notify(""); if (path === "/api/manual") notify("Connecting to the device."); }
   catch (error) { notify(error.message); }
   finally { busy = false; await poll(false); }
   return ok;
@@ -82,7 +84,7 @@ function renderRecording() {
   const paired = state.devices.filter(device => device.paired);
   $("record-label").textContent = ({idle:"Ready to record", recording:"Recording in progress", paused:"Paused for calibration", stopping:"Finishing recording", stopped:"Recording saved"})[recording.state] || "Ready to record";
   $("record-dot").classList.toggle("on", active);
-  $("record-file").textContent = recording.name || (paired.length ? `${paired.length} paired device${paired.length === 1 ? "" : "s"} · CSV with millisecond timestamps` : "Pair a device to begin a collection session.");
+  $("record-file").textContent = recording.name || (paired.length ? `${paired.length} connected device${paired.length === 1 ? "" : "s"} · CSV with millisecond timestamps` : "Connect a device to begin a collection session.");
   $("record-file").title = recording.name || "";
   $("duration").textContent = duration(recording.duration); $("row-count").textContent = number(recording.rows);
   $("record-button-text").textContent = stopping ? "Saving…" : active ? "Stop recording" : "Start recording";
@@ -93,19 +95,19 @@ function renderRecording() {
 function renderDevices() {
   const container = $("devices"), paired = state.devices.filter(device => device.paired);
   $("device-count").textContent = state.devices.length;
-  $("pair-summary").textContent = `${paired.length} paired · ${state.devices.filter(device => device.state === "STREAMING" && device.paired).length} streaming`;
+  $("pair-summary").textContent = `${paired.length} connected · ${state.devices.filter(device => device.state === "STREAMING" && device.paired).length} streaming`;
   $("discover-button").disabled = state.discovering || busy || ["recording","paused"].includes(state.recording.state); $("discover-button").textContent = state.discovering ? "Connecting…" : "Reconnect";
-  if (!state.devices.length) return;
+  if (!state.devices.length) { container.replaceChildren(node("div", "Looking for ESP boards on this Wi-Fi. You can also connect using an IP address or device ID.", "empty")); return; }
   container.replaceChildren();
   for (const device of state.devices) {
     const item = node("div", undefined, "device" + (device.device_id === selected ? " active" : ""));
-    const top = node("div", undefined, "device-top"), name = node("button", device.device_name, "device-select"), pair = node("button", device.paired ? "Paired" : "Pair", "pair-button" + (device.paired ? " paired" : ""));
+    const top = node("div", undefined, "device-top"), name = node("button", device.device_name, "device-select"), pair = node("button", device.paired ? "Disconnect" : "Connect", "pair-button" + (device.paired ? " paired" : ""));
     name.onclick = () => { selected = device.device_id; poll(false); };
-    pair.setAttribute("aria-label", (device.paired ? "Disconnect " : "Pair ") + device.device_name);
+    pair.setAttribute("aria-label", (device.paired ? "Disconnect " : "Connect ") + device.device_name);
     pair.disabled = busy; pair.onclick = () => action("/api/pair", {device_id:device.device_id, paired:!device.paired});
     top.append(name, pair); item.append(top, node("div", `${device.host}${device.port ? ":" + device.port : ""}`, "device-meta mono"));
     const info = node("div", undefined, "device-state");
-    info.append(node("span", device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not paired"));
+    info.append(node("span", device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not connected"));
     item.append(info); if (device.error) item.title = device.error; container.append(item);
   }
   const selector = $("graph-device"); selector.replaceChildren();
@@ -161,7 +163,7 @@ function drawCharts() { if (state.calibrating.length || currentTab !== "live") r
 function renderReadings() {
   const device = state.devices.find(item => item.device_id === selected), sample = device?.latest;
   for (const [element, prefix] of [["acc-values","accel"],["gyro-values","gyro"]]) [...$(element).children].forEach((span,index) => { const axis = ["x","y","z"][index]; span.textContent = `${axis.toUpperCase()} ${sample ? sample[prefix + "_" + axis].toFixed(3) : "—"}`; });
-  $("graph-note").textContent = device ? `${state.points.length} recent samples · ${device.status?.transfer_enabled === false ? "Data transfer off" : device.state === "STREAMING" ? "Live" : "Last available data"}${device.latest_age_s === null ? "" : ` · Last sample ${device.latest_age_s.toFixed(1)} s ago`}` : "Pair a device to display live measurements.";
+  $("graph-note").textContent = device ? `${state.points.length} recent samples · ${device.status?.transfer_enabled === false ? "Data transfer off" : device.state === "STREAMING" ? "Live" : "Last available data"}${device.latest_age_s === null ? "" : ` · Last sample ${device.latest_age_s.toFixed(1)} s ago`}` : "Connect a device to display live measurements.";
 }
 async function loadHistory() {
   if (state.calibrating.length) return;
@@ -177,10 +179,10 @@ async function loadHistory() {
       const cell = node("td"), actions = node("div", undefined, "history-actions");
       if (session.active) actions.append(node("span", "Recording…", "muted"));
       else {
-        const csv = node("a", "CSV", "button"); csv.href = "#"; csv.onclick = event => { event.preventDefault(); window.cloudDownload(session.name); }; actions.append(csv);
+        const csv = node("a", "CSV", "button"); csv.href = "/files/" + encodeURIComponent(session.name); actions.append(csv);
         if (session.wide) { const wide = node("a", "Wide CSV", "button"); wide.href = "/files/" + encodeURIComponent(session.name.replace(/\.csv$/, "_wide.csv")); actions.append(wide); }
         else { const wide = node("button", "Export wide"); wide.disabled = state.export.state === "working"; wide.onclick = () => action("/api/export", {name:session.name}); actions.append(wide); }
-        if (session.metadata) { const metadata = node("a", "Info", "button"); metadata.href = "#"; metadata.onclick = event => { event.preventDefault(); window.cloudDownload(session.name,"info"); }; metadata.setAttribute("aria-label", "Download session metadata"); actions.append(metadata); }
+        if (session.metadata) { const metadata = node("a", "Info", "button"); metadata.href = "/files/" + encodeURIComponent(session.name.replace(/\.csv$/, ".metadata.json")); metadata.setAttribute("aria-label", "Download session metadata"); actions.append(metadata); }
       }
       cell.append(actions); row.append(cell); body.append(row);
     }
@@ -195,14 +197,14 @@ async function poll(schedule = true) {
     if (!state.devices.some(device => device.device_id === selected)) selected = (state.devices.find(device => device.paired) || state.devices[0])?.device_id || "";
     renderCalibration(); renderRecording();
     if (!state.calibrating.length) { renderDevices(); if (currentTab === "info") renderInfo(); renderReadings(); drawCharts(); }
-    $("connection-summary").textContent = `${state.devices.filter(device => device.paired).length} paired · ${state.devices.filter(device => device.paired && device.state === "STREAMING").length} streaming · ${number(state.recording.drops)} logger drops`;
+    $("connection-summary").textContent = `${state.devices.filter(device => device.paired).length} connected · ${state.devices.filter(device => device.paired && device.state === "STREAMING").length} streaming · ${number(state.recording.drops)} logger drops`;
     $("output-folder").textContent = state.output_folder; $("output-folder").title = state.output_folder;
-    $("server-status").textContent = state.connected ? "Firebase connected" : "Firebase not connected"; $("server-dot").style.background = "#087c74";
+    $("server-status").textContent = "Local collector running"; $("server-dot").style.background = "#087c74";
     if (state.error && state.error !== lastError) { notify(state.error); lastError = state.error; }
     if (state.export.state === "error" && previousExport !== "error") notify(state.export.error);
     if (!state.calibrating.length && (state.recording.state !== previousRecording || state.export.state !== previousExport)) { historySignature = ""; loadHistory(); }
     previousRecording = state.recording.state; previousExport = state.export.state;
-  } catch (error) { $("server-status").textContent = "Collector offline"; $("server-dot").style.background = "#a84134"; notify("Cloud connection error: " + error.message); }
+  } catch (error) { $("server-status").textContent = "Collector offline"; $("server-dot").style.background = "#a84134"; notify("Local collector error: " + error.message); }
   finally { if (schedule) setTimeout(poll, 500); }
 }
 document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => showTab(button.dataset.tab));

@@ -284,31 +284,35 @@ class Collector:
             with self.lock:
                 self.recording_starting = False
 
-    def manual_probe(self, endpoint):
+    def probe(self, endpoint):
         host, port = parse_endpoint(endpoint)
+        with socket.create_connection((host, port), timeout=2) as sock:
+            sock.settimeout(2)
+            framer = Framer()
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                data = sock.recv(4096)
+                if not data:
+                    break
+                messages = list(framer.feed(data))
+                if messages:
+                    message = messages[0]
+                    if message["type"] != "status":
+                        raise ProtocolError("Expected initial status")
+                    device = self.add(message["device_id"], message["device_name"], host, port)
+                    if device:
+                        with self.lock:
+                            device.status = message
+                            device.state = message["state"]
+                        return device
+            raise TimeoutError("No status received")
+
+    def manual_probe(self, endpoint):
+        parse_endpoint(endpoint)
 
         def probe():
             try:
-                with socket.create_connection((host, port), timeout=2) as sock:
-                    sock.settimeout(2)
-                    framer = Framer()
-                    deadline = time.monotonic() + 4
-                    while time.monotonic() < deadline:
-                        data = sock.recv(4096)
-                        if not data:
-                            break
-                        messages = list(framer.feed(data))
-                        if messages:
-                            message = messages[0]
-                            if message["type"] != "status":
-                                raise ProtocolError("Expected initial status")
-                            device = self.add(message["device_id"], message["device_name"], host, port)
-                            if device:
-                                with self.lock:
-                                    device.status = message
-                                    device.state = message["state"]
-                            return
-                    raise TimeoutError("No status received")
+                self.probe(endpoint)
             except (OSError, ValueError) as error:
                 with self.lock:
                     self.error = f"Manual discovery: {error}"

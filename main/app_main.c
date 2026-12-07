@@ -37,8 +37,6 @@ void app_main(void)
         .accel_range_g = CONFIG_IMU_ACCEL_RANGE_G, .gyro_range_dps = CONFIG_IMU_GYRO_RANGE_DPS,
     }};
     err = imu_sampling_start(&settings);
-    const firebase_config_t firebase = {.database_url = CONFIG_IMU_FIREBASE_DATABASE_URL,
-        .pairing_code = CONFIG_IMU_PAIRING_CODE};
-    if (err == ESP_OK) err = data_transport_start(&firebase);
+    if (err == ESP_OK) err = data_transport_start();
     if (err != ESP_OK) ESP_LOGE(tag, "Collection startup failed: %s", esp_err_to_name(err));
 }

@@ -1,4 +1,5 @@
 import socket
+import gc
 import time
 import unittest
 from unittest.mock import patch
@@ -51,6 +52,7 @@ class DesktopTests(unittest.TestCase):
             collector.close()
 
     def test_tk_dashboard_populates_and_closes(self):
+        self.addCleanup(gc.collect)  # Release Tk objects on this thread before network tests run.
         import tkinter as tk
         from dashboard.main import Dashboard
         root = tk.Tk()

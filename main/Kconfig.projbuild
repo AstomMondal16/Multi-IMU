@@ -25,20 +25,9 @@ config IMU_LOG_EVERY_SAMPLE
     help
         Otherwise print a sample about once per second. Boot, Wi-Fi and calibration logs are always printed.
 
-config IMU_PAIRING_CODE
-    string "Pairing code (leave empty to create automatically)"
-    default ""
-    help
-        A private 32-character hexadecimal code, printed in the serial monitor.
-        Use the same code on boards that belong in one collection.
-        Leave empty to generate and remember a code in device storage.
-
 endmenu
 
 # Fixed defaults; runtime name/rate/pins/transfer controls live on the webpage.
-config IMU_FIREBASE_DATABASE_URL
-    string
-    default "https://mlti-imu-default-rtdb.asia-southeast1.firebasedatabase.app"
 config IMU_I2C_CLOCK_HZ
     int
     default 400000
