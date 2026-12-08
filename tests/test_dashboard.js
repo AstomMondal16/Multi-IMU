@@ -32,6 +32,7 @@ assert.equal(get("graph-device").children[0].textContent,"All devices");
 const originalOption=get("graph-device").children[1];vm.runInContext("state.discovering=true;renderDevices();state.discovering=false;renderDevices();",context);
 assert.equal(get("graph-device").children[1],originalOption);assert.equal(get("discover-button").disabled,false);assert.equal(get("discover-button")["aria-busy"],"false");assert.equal(get("calibrate-button").disabled,false);
 const firstDevice=get("devices").children[0];vm.runInContext("state.devices[0].rate=49.5;renderDevices();",context);assert.equal(get("devices").children[0],firstDevice);
+vm.runInContext('state.devices[1].state="OFFLINE";renderCalibrationButton();',context);assert.equal(get("calibrate-button").disabled,false);assert.equal(vm.runInContext('calibrationTargets().length',context),1);vm.runInContext('state.devices[1].state="STREAMING";',context);
 assert.deepEqual(drawn.sort(),ids.flatMap(id=>["acc-"+id,"gyro-"+id]).sort());
 assert.equal(get("all-device-charts").children.length,2);assert.equal(get("single-device-charts").hidden,true);
 assert.equal(get("all-device-charts").children[0].children[1].children[0].children[0].children[1].textContent,"m/s\u00b2");

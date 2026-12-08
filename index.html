@@ -89,7 +89,7 @@ function syncOptions(selector, choices, value) {
   }
   if (selector.value !== value) selector.value = value;
 }
-function calibrationTargets() { return state.devices.filter(d => d.paired && (selected === "all" || d.device_id === selected)); }
+function calibrationTargets() { return state.devices.filter(d => d.paired && (selected === "all" ? ["STREAMING", "ERROR"].includes(d.state) : d.device_id === selected)); }
 function renderCalibrationButton() {
   const targets = calibrationTargets(), button = $("calibrate-button");
   button.textContent = selected === "all" ? "Calibrate all" : "Calibrate";
