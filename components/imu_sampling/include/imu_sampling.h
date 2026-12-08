@@ -28,7 +28,7 @@ typedef struct {
 } imu_status_t;
 
 esp_err_t imu_sampling_start(const imu_settings_t *settings);
-esp_err_t imu_sampling_update_settings(const imu_settings_t *settings);
+esp_err_t imu_sampling_update_settings(const imu_settings_t *settings, bool recalibrate);
 bool imu_sampling_receive(imu_sample_t *sample, TickType_t timeout);
 void imu_sampling_status(imu_status_t *status);
 void imu_sampling_discard_pending(void);

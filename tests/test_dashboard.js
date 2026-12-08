@@ -14,7 +14,7 @@ class Element {
 }
 function get(id){if(!elements.has(id)){const element=new Element();element.id=id;}return elements.get(id);}
 const document={getElementById:get,createElement:tag=>new Element(tag),querySelectorAll:()=>[],querySelector:()=>get("charts")};
-const ids=["020000000001","020000000002"],base={device_name:"imu-01",paired:true,host:"127.0.0.1",rate:50,state:"STREAMING",latest_age_s:0,status:{control_supported:true,settings:{sample_rate_hz:50,sda_gpio:1,scl_gpio:10}},latest:{accel_x:1,accel_y:2,accel_z:3,gyro_x:4,gyro_y:5,gyro_z:6}};
+const ids=["020000000001","020000000002"],base={device_name:"imu-01",paired:true,host:"127.0.0.1",rate:50,state:"STREAMING",latest_age_s:0,status:{control_supported:true,calibration_supported:true,settings:{sample_rate_hz:50,sda_gpio:1,scl_gpio:10}},latest:{accel_x:1,accel_y:2,accel_z:3,gyro_x:4,gyro_y:5,gyro_z:6}};
 const fixture={devices:ids.map((device_id,index)=>({...base,device_id,device_name:"imu-0"+(index+1)})),points:[[1,1,2,3,4,5,6]],device_points:{[ids[0]]:[[1,1,2,3,4,5,6]],[ids[1]]:[[1000,2,3,4,5,6,7]]},calibrating:[],recording:{state:"stopped",name:"imu_20261207_120000_1234abcd.csv",rows:2},export:{state:"idle"}};
 let pickerResult="save",failWrite=false;
 const context={console,document,fixture,Map,URL,setTimeout,clearTimeout,ResizeObserver:class{observe(){}},
@@ -29,6 +29,9 @@ get("settings-form").elements=["settings-name","settings-rate","settings-sda","s
 vm.runInContext("state=fixture;poll=async()=>{};",context);
 vm.runInContext("renderDevices();drawCharts();",context);
 assert.equal(get("graph-device").children[0].textContent,"All devices");
+const originalOption=get("graph-device").children[1];vm.runInContext("state.discovering=true;renderDevices();state.discovering=false;renderDevices();",context);
+assert.equal(get("graph-device").children[1],originalOption);assert.equal(get("discover-button").disabled,false);assert.equal(get("discover-button")["aria-busy"],"false");assert.equal(get("calibrate-button").disabled,false);
+const firstDevice=get("devices").children[0];vm.runInContext("state.devices[0].rate=49.5;renderDevices();",context);assert.equal(get("devices").children[0],firstDevice);
 assert.deepEqual(drawn.sort(),ids.flatMap(id=>["acc-"+id,"gyro-"+id]).sort());
 assert.equal(get("all-device-charts").children.length,2);assert.equal(get("single-device-charts").hidden,true);
 assert.equal(get("all-device-charts").children[0].children[1].children[0].children[0].children[1].textContent,"m/s\u00b2");
@@ -46,6 +49,8 @@ assert.equal(get("workspace").inert,false);
 
 vm.runInContext('editSettings(state.devices[1]);',context);
 assert.equal(get("tab-settings").hidden,false);assert.equal(get("settings-device").value,ids[1]);assert.equal(get("settings-rate").value,50);
+const settingsOption=get("settings-device").children[0];context.document.activeElement=get("settings-device");
+vm.runInContext("renderSettings();renderSettings();",context);assert.equal(get("settings-device").children[0],settingsOption);context.document.activeElement=null;
 get("settings-name").value="my-imu";get("settings-rate").value="100";
 vm.runInContext("renderSettings();",context);assert.equal(get("settings-name").value,"my-imu");assert.equal(get("settings-rate").value,"100");
 await vm.runInContext('saveCsv(fixture.recording.name,true)',context);

@@ -187,6 +187,8 @@ static cJSON *status_json(const imu_status_t *state, const char *ip)
     cJSON_AddStringToObject(json, "error", state->error);
     cJSON_AddStringToObject(json, "firmware_version", esp_app_get_description()->version);
     cJSON_AddBoolToObject(json, "control_supported", true);
+    cJSON_AddBoolToObject(json, "calibration_supported", true);
+    cJSON_AddNumberToObject(json, "settings_revision", state->settings_revision);
     cJSON_AddBoolToObject(json, "transfer_enabled", state->settings.transfer_enabled);
     cJSON_AddBoolToObject(json, "time_synced", clock_synced);
     cJSON_AddNumberToObject(json, "calibration_completed", state->calibration_completed);
@@ -269,10 +271,13 @@ static cJSON *poll_command(uint32_t *last_command)
     cJSON *boot = cJSON_GetObjectItemCaseSensitive(root, "boot_id");
     cJSON *expiry = cJSON_GetObjectItemCaseSensitive(root, "expires_ms");
     cJSON *fields = cJSON_GetObjectItemCaseSensitive(root, "settings");
+    cJSON *calibrate = cJSON_GetObjectItemCaseSensitive(root, "calibrate");
+    bool recalibrate = cJSON_IsTrue(calibrate);
     struct timeval now;
     gettimeofday(&now, NULL);
     double now_ms = (double)now.tv_sec * 1000 + now.tv_usec / 1000;
-    if (cJSON_GetArraySize(root) == 6 && json_integer(version, 1, 1) && cJSON_IsString(type) &&
+    if (cJSON_GetArraySize(root) == (recalibrate ? 7 : 6) && (!calibrate || recalibrate) &&
+        json_integer(version, 1, 1) && cJSON_IsString(type) &&
         strcmp(type->valuestring, "configure") == 0 && cJSON_IsString(boot) && strcmp(boot->valuestring, boot_id) == 0 &&
         json_integer(expiry, now_ms - 1000, now_ms + 30000) && cJSON_IsObject(fields) && cJSON_GetArraySize(fields) == 5) {
         cJSON *name = cJSON_GetObjectItemCaseSensitive(fields, "device_name");
@@ -290,7 +295,7 @@ static cJSON *poll_command(uint32_t *last_command)
             settings.sensor.sda_gpio = (int)sda->valuedouble;
             settings.sensor.scl_gpio = (int)scl->valuedouble;
             settings.transfer_enabled = cJSON_IsTrue(enabled);
-            error = imu_sampling_update_settings(&settings);
+            error = imu_sampling_update_settings(&settings, recalibrate);
             reason = error == ESP_OK ? "" : error == ESP_ERR_INVALID_STATE ?
                      "Device is initializing or calibrating" : "Invalid name, rate or GPIO pins";
         }

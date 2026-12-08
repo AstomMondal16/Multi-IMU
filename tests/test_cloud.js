@@ -5,12 +5,12 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const source=fs.readFileSync("dashboard/cloud.js","utf8"),rules=JSON.parse(fs.readFileSync("firebase.rules.json","utf8")).rules;
 const ids=["020000000001","020000000002"],keys=["a1".repeat(16),"b2".repeat(16)],boot="0123456789abcdef";
 const settings={device_name:"imu-01",sample_rate_hz:50,sda_gpio:1,scl_gpio:10,transfer_enabled:true};
-function status(index=0,state="STREAMING",rate=50){return{v:1,device_id:ids[index],device_name:"imu-0"+(index+1),boot_id:boot,ip:"192.168.1."+(10+index),state,server_received_ms:Date.now(),control_supported:true,settings:{...settings,sample_rate_hz:rate}};}
+let clock=Date.now();class ClockDate extends Date{static now(){return clock;}}
+function status(index=0,state="STREAMING",rate=50){return{v:1,device_id:ids[index],device_name:"imu-0"+(index+1),boot_id:boot,ip:"192.168.1."+(10+index),state,server_received_ms:clock,control_supported:true,calibration_supported:true,settings_revision:0,settings:{...settings,sample_rate_hz:rate}};}
 function batch(index=0,seq=1){return{v:2,device_id:ids[index],device_name:"imu-0"+(index+1),boot_id:boot,batch_id:seq,time_synced:true,sent_time_us:1000000,sent_epoch_ms:1765100000000,samples:[[seq,seq*20000,1,2,9.8,0,0,0]]};}
 const initial={registry:{},devices:Object.fromEntries(ids.map((id,index)=>[id,{status:status(index),stream:{1:batch(index)}}]))};
 const directory=Object.fromEntries(ids.map((id,index)=>[id,{device_name:"imu-0"+(index+1),ip:"192.168.1."+(10+index),server_received_ms:Date.now()}]));
 const saved=new Map(),requests=[],streams=[],sessions=new Map(),rows=[];let badIdentity=false;
-let clock=Date.now();class ClockDate extends Date{static now(){return clock;}}
 class Socket{
  constructor(url){this.url=url;queueMicrotask(()=>this.onopen());}
  send(value){assert.equal(value,"pair");const index=this.url.includes(".11:")?1:0;queueMicrotask(()=>this.onmessage({data:JSON.stringify({v:1,device_id:badIdentity?"ffffffffffff":ids[index],device_name:"imu-0"+(index+1),ip:"192.168.1."+(10+index),channel_key:keys[index]})}));}
@@ -63,6 +63,15 @@ const csv=await(await context.window.cloudRecordingResponse(state.recording.name
 assert.equal(lines[0],"timestamp,device_name,ip,acc_x,acc_y,acc_z,gyro_x,gyro_y,gyro_z");assert.equal(lines.length,3);assert(lines[1].split(",")[0].endsWith(".040"));assert(lines[2].split(",")[0].endsWith(".060"));
 assert.equal((await api("/api/history")).sessions.length,1);
 assert.equal((await(await context.window.cloudRecordingResponse(state.recording.name,"metadata")).json()).rows,2);
+const calibration=api("/api/calibrate",{device_ids:[ids[0]]}),calibrationCommand=JSON.parse(requests.at(-1).body);
+assert.equal(calibrationCommand.calibrate,true);assert.equal(calibrationCommand.settings.sample_rate_hz,100);assert.equal(calibrationCommand.settings.sda_gpio,1);assert.equal(calibrationCommand.settings.scl_gpio,10);
+streams[0].emit("put",{path:"/devices/"+ids[0]+"/status",data:status(0,"STREAMING",100)});
+assert.equal((await api("/api/state")).calibrating.length,1);
+streams[0].emit("put",{path:"/devices/"+ids[0]+"/ack",data:{command_id:calibrationCommand.command_id,ok:true}});await calibration;
+streams[0].emit("put",{path:"/devices/"+ids[0]+"/status",data:{...status(0,"STREAMING",100),settings_revision:1}});
+assert.equal((await api("/api/state")).calibrating.length,0);
+const putCount=requests.filter(r=>r.method==="PUT").length;t.applyStatus(ids[1],{...status(1),calibration_supported:false});
+await assert.rejects(()=>api("/api/calibrate",{device_ids:ids}),/3.1.0/);assert.equal(requests.filter(r=>r.method==="PUT").length,putCount);
 streams[0].onerror();state=await api("/api/state");assert.equal(state.devices.find(d=>d.device_id===ids[0]).state,"OFFLINE");
 streams[0].emit("put",{path:"/devices/"+ids[0]+"/stream/4",data:batch(0,4)});state=await api("/api/state");assert.equal(state.devices.find(d=>d.device_id===ids[0]).state,"STREAMING");
 badIdentity=true;await assert.rejects(()=>t.connect("020000000003"),/identity/);
@@ -85,6 +94,9 @@ await api("/api/pair",{device_id:ids[0],paired:false});const streamCount=streams
 await api("/api/discover");assert.equal(streams.length,streamCount);assert.equal((await api("/api/state")).devices.find(d=>d.device_id===ids[0]).paired,false);
 t.applyStatus(ids[1],status(1,"CALIBRATING"));clock+=5001;const beforeCalibration=directoryReads();await api("/api/state");assert.equal(directoryReads(),beforeCalibration);
 t.applyStatus(ids[1],status(1,"STREAMING"));
+await api("/api/record",{recording:true});t.applyStatus(ids[1],status(1,"CALIBRATING"));
+clock+=16000;state=await api("/api/state");assert.equal(state.calibrating.length,0);assert.equal(state.recording.state,"stopped");assert.match(state.recording.error,/calibration.*offline/);
+t.device(ids[1]).calibrating=true;t.device(ids[1]).calibrationRevision=10;t.applyStatus(ids[1],{...status(1),boot_id:"newboot",settings_revision:0});assert.equal((await api("/api/state")).calibrating.length,0);
 console.log("Cloud checks passed: LAN pairing/identity checks, private Firebase streams, two devices, calibration pause, command ACK, deduplication, millisecond acquisition timestamps, browser history, CSV/metadata export, reconnect and closed database root.");
 console.log("Discovery checks passed: unpaired boards appear automatically, requests are shared, stale hints expire, paired boards remain, refresh preserves disconnection, calibration pauses discovery.");
 })().catch(error=>{console.error(error);throw error;});

@@ -205,11 +205,17 @@ esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_cal
         if (err != ESP_OK) return err;
         float norm = sqrtf(reading.accel[0] * reading.accel[0] + reading.accel[1] * reading.accel[1] + reading.accel[2] * reading.accel[2]);
         // Application stationarity gates, not manufacturer calibration specifications.
-        if (fabsf(norm - 9.80665f) > 1.5f) return ESP_ERR_INVALID_STATE;
+        if (fabsf(norm - 9.80665f) > 1.5f) {
+            ESP_LOGW(TAG, "Calibration rejected: acceleration magnitude %.3f m/s2 outside 8.307..11.307; check motion, sensor offsets and mounting", norm);
+            return ESP_ERR_INVALID_STATE;
+        }
         ++count;
         for (int axis = 0; axis < 6; ++axis) {
             double value = axis < 3 ? reading.accel[axis] : reading.gyro[axis - 3];
-            if (axis >= 3 && fabs(value) > 25) return ESP_ERR_INVALID_STATE;
+            if (axis >= 3 && fabs(value) > 25) {
+                ESP_LOGW(TAG, "Calibration rejected: gyro axis %d is %.3f deg/s; keep the sensor still", axis - 3, value);
+                return ESP_ERR_INVALID_STATE;
+            }
             double delta = value - mean[axis];
             mean[axis] += delta / count;
             m2[axis] += delta * (value - mean[axis]);
@@ -217,10 +223,16 @@ esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_cal
         if (progress) progress(count, sample_count);
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    if (count != sample_count) return ESP_ERR_TIMEOUT;
+    if (count != sample_count) {
+        ESP_LOGW(TAG, "Calibration timed out: %u/%u fresh samples", count, sample_count);
+        return ESP_ERR_TIMEOUT;
+    }
     for (int i = 0; i < 6; ++i) {
         double stddev = sqrt(m2[i] / (sample_count - 1));
-        if (stddev > (i < 3 ? 0.20 : 0.50)) return ESP_ERR_INVALID_STATE;
+        if (stddev > (i < 3 ? 0.20 : 0.50)) {
+            ESP_LOGW(TAG, "Calibration rejected: %s axis %d deviation %.3f exceeds %.2f; motion or sensor noise", i < 3 ? "accel" : "gyro", i % 3, stddev, i < 3 ? 0.20 : 0.50);
+            return ESP_ERR_INVALID_STATE;
+        }
     }
     for (int i = 0; i < 3; ++i) imu->gyro_bias[i] = (float)mean[i + 3];
     imu->calibrated = true;

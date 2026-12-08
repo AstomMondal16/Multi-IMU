@@ -155,7 +155,7 @@ static void sampling_task(void *arg)
     }
 }
 
-esp_err_t imu_sampling_update_settings(const imu_settings_t *new_settings)
+esp_err_t imu_sampling_update_settings(const imu_settings_t *new_settings, bool recalibrate)
 {
     if (!new_settings || !sample_task) return ESP_ERR_INVALID_ARG;
     size_t length = strnlen(new_settings->name, sizeof(new_settings->name));
@@ -173,7 +173,7 @@ esp_err_t imu_sampling_update_settings(const imu_settings_t *new_settings)
         portEXIT_CRITICAL(&status_lock);
         return ESP_ERR_INVALID_STATE;
     }
-    bool restart = status.settings.sensor.sample_rate_hz != rate ||
+    bool restart = recalibrate || status.settings.sensor.sample_rate_hz != rate ||
                    status.settings.sensor.sda_gpio != new_settings->sensor.sda_gpio ||
                    status.settings.sensor.scl_gpio != new_settings->sensor.scl_gpio;
     status.settings = *new_settings;

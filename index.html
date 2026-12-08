@@ -21,6 +21,12 @@
 .devices{padding:12px;display:grid;gap:8px}.device{padding:16px;border:1px solid var(--line);border-radius:8px;background:#fff}.device:last-child{border:1px solid var(--line)}.device.active{border-color:#9bc9be;background:#f5faf8;border-radius:8px}.device-top{gap:12px;align-items:center}.device-select{font-weight:600}.device-meta{margin-top:8px;font-variant-numeric:tabular-nums}.device-state{margin-top:12px;align-items:center;gap:8px}.device-state>span:first-child{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:5px;background:#f0f2f4;color:#58656e;font-size:12px;font-weight:600}.device-state>span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.device-state>.state-streaming{background:#e8f5ef!important;color:#146044!important}.device-state>.state-discovered{background:#eaf1fb!important;color:#295d9d!important}.device-state>.state-calibrating,.device-state>.state-initializing{background:#fff3da!important;color:#855500!important}.device-state>.state-error{background:#fcece9!important;color:#9c3930!important}.pair-button{min-height:32px;border-radius:6px}.pair-foot{padding:16px 20px;background:#fafcfc;border-radius:0 0 12px 12px;line-height:20px}.chart-toolbar{min-height:40px}.all-device-plots{gap:16px}.all-device-plots .chart-head{padding-top:20px}.all-device-plots .legend{gap:20px}.chart-note{padding-bottom:16px}
 @media(max-width:1100px){.live-grid{gap:16px}.capture{padding:20px}.panel-head,.manual{padding:16px}.devices{padding:8px}.device{padding:12px}.all-device-plots{gap:8px}}
 @media(max-width:650px){.capture{padding:20px}.capture-metrics{width:100%;justify-content:space-between;text-align:left}.panel-head,.manual{padding:20px}.devices{padding:12px}.device{padding:16px}}
+
+.layout{width:100%;min-height:100dvh}.main{width:100%;min-width:0;padding:32px;max-width:1600px}.panel,.section,.settings-panel,.history-wrap{min-width:0;max-width:100%}.capture{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:24px}.capture>div:first-child{min-width:0}.capture-description{max-width:100%}.capture-metrics{margin:0}.live-grid{grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:24px}.chart-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,220px) 136px;gap:12px;margin:0}.chart-toolbar select{width:100%;max-width:100%;height:44px}.chart-toolbar button{width:136px;min-height:44px}.legend{flex-wrap:wrap;row-gap:4px}.info-grid{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}.info-card dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.info-card dd{min-width:0;max-width:100%}.history-wrap{overflow-x:auto}.settings-grid>*{min-width:0}.all-device-charts,.all-device-plots>div{min-width:0}.devices{align-content:start}.device-top>*{min-width:0}
+@media(max-width:1200px){.main{padding:24px}.live-grid{grid-template-columns:260px minmax(0,1fr);gap:20px}.chart-toolbar{grid-template-columns:minmax(0,1fr) 136px}.chart-toolbar>label{grid-column:1/-1}.capture{grid-template-columns:minmax(0,1fr) auto}.capture>.record-button{grid-column:1/-1;justify-self:end}.all-device-plots{grid-template-columns:1fr}}
+@media(max-width:1000px){.live-grid{grid-template-columns:minmax(0,1fr)}.devices{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));max-height:360px}.chart-toolbar{grid-template-columns:minmax(0,1fr) minmax(140px,220px) 136px}.chart-toolbar>label{grid-column:auto}.capture>.record-button{grid-column:auto}}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr)}.main{padding:24px}.sidebar{min-width:0}.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.nav button{min-width:0;min-height:44px;padding:8px;white-space:normal;text-align:center}.nav-count{float:none;margin-left:4px}.capture{grid-template-columns:minmax(0,1fr) auto auto}}
+@media(max-width:600px){.main{padding:16px}.sidebar{padding:16px}.page-top h1{font-size:24px}.capture{grid-template-columns:minmax(0,1fr);gap:16px;padding:20px}.capture-metrics{width:100%;justify-content:space-between;text-align:left}.capture>.record-button{width:100%;grid-column:1;justify-self:stretch}.chart-toolbar{grid-template-columns:minmax(0,1fr) 136px}.chart-toolbar>label{grid-column:1/-1}.devices{grid-template-columns:minmax(0,1fr)}.panel-head,.manual{padding:16px}.device{padding:16px}.all-device-plots .panel-head{flex-wrap:wrap}.all-device-plots .panel-head .mono{overflow-wrap:anywhere}.graph{height:240px}.history-actions{flex-wrap:wrap}.info-card{padding:20px}dialog{padding:20px;max-height:calc(100dvh - 32px);overflow-y:auto}}
 </style>
 </head>
 <body>
@@ -45,7 +51,7 @@
           <div class="devices" id="devices"><div class="empty"><strong>Find your IMUs</strong>Click Discover, or enter an ESP IP address or device ID. Allow local-network access when your browser asks.</div></div>
           <div class="pair-foot">Auto refresh every 5 seconds. Connect boards to include them in your recording.</div>
         </section>
-        <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="all">All devices</option></select></div>
+        <div class="charts"><div class="chart-toolbar"><label for="graph-device">Live graphs</label><select id="graph-device" aria-label="Device shown in graphs"><option value="all">All devices</option></select><button id="calibrate-button" type="button" disabled>Calibrate all</button></div>
           <div id="single-device-charts" class="single-charts">
           <section class="panel"><div class="chart-head"><h2>Acceleration</h2><span class="unit">m/s²</span></div><div class="legend" id="acc-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="acc-chart" role="img" aria-label="Live acceleration X, Y and Z against acquisition time"></canvas></div><div class="chart-note">Sensor acquisition time (s) · Gravity retained</div></section>
           <section class="panel"><div class="chart-head"><h2>Angular velocity</h2><span class="unit">deg/s</span></div><div class="legend" id="gyro-values"><span class="axis-x">X —</span><span class="axis-y">Y —</span><span class="axis-z">Z —</span></div><div class="graph"><canvas id="gyro-chart" role="img" aria-label="Live gyroscope X, Y and Z against acquisition time"></canvas></div><div class="chart-note" id="graph-note">Connect a device to display live measurements.</div></section>
@@ -67,12 +73,30 @@
 const $ = id => document.getElementById(id);
 const colors = ["#c15c44", "#087c74", "#5279b2"];
 const allCharts = new Map();
+let devicesSignature = "";
 let state = {devices: [], recording: {state: "idle"}, points: [], calibrating: [], export: {state: "idle"}};
-let selected = "all", editing = "", settingsLoaded = "", currentTab = "live", busy = false, previousRecording = "idle", previousExport = "idle", lastError = "", historySignature = "", pollTicket = 0;
+let selected = "all", editing = "", settingsLoaded = "", currentTab = "live", busy = false, manualRefreshing = false, previousRecording = "idle", previousExport = "idle", lastError = "", historySignature = "", pollTicket = 0;
 const number = value => Number(value || 0).toLocaleString("en-IN");
 const duration = value => { const s = Math.floor(value || 0); return `${Math.floor(s / 60).toString().padStart(2,"0")}:${(s % 60).toString().padStart(2,"0")}`; };
 function node(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
 function notify(message) { $("notification").textContent = message; $("notification").hidden = !message; }
+function syncOptions(selector, choices, value) {
+  if (document.activeElement === selector) return;
+  const signature = JSON.stringify(choices);
+  if (selector.optionsSignature !== signature) {
+    selector.replaceChildren(...choices.map(([id, label]) => { const option = node("option", label); option.value = id; return option; }));
+    selector.optionsSignature = signature;
+  }
+  if (selector.value !== value) selector.value = value;
+}
+function calibrationTargets() { return state.devices.filter(d => d.paired && (selected === "all" || d.device_id === selected)); }
+function renderCalibrationButton() {
+  const targets = calibrationTargets(), button = $("calibrate-button");
+  button.textContent = selected === "all" ? "Calibrate all" : "Calibrate";
+  button.disabled = busy || state.calibrating.length > 0 || !targets.length || targets.some(d => !d.status?.calibration_supported || !["STREAMING", "ERROR"].includes(d.state));
+  button.title = targets.some(d => !d.status?.calibration_supported) ? "Update the selected boards to firmware 3.1.0 to enable calibration" : "Keep the selected IMUs still during calibration";
+}
+function renderRefreshButton() { const button = $("discover-button"); button.disabled = manualRefreshing || state.calibrating.length > 0; button.setAttribute("aria-busy", String(manualRefreshing)); }
 async function api(path, body) { return window.cloudApi(path, body); }
 async function action(path, body) {
   if (busy) return;
@@ -106,8 +130,13 @@ function renderDevices() {
   const container = $("devices"), paired = state.devices.filter(device => device.paired);
   $("device-count").textContent = state.devices.length;
   const summary = `${state.devices.filter(device => device.state !== "OFFLINE").length} available · ${paired.length} connected`; if ($("pair-summary").textContent !== summary) $("pair-summary").textContent = summary;
-  $("discover-button").disabled = state.discovering || busy; $("discover-button").setAttribute("aria-busy", String(!!state.discovering)); $("discover-button").title = state.discovering ? "Searching for ESP devices" : "Refresh available ESP devices";
-  if (!state.devices.length) { container.replaceChildren(node("div", state.discovering ? "Searching for ESP devices…" : "No IMU boards are online. Power on your boards; this list updates automatically.", "empty")); return; }
+  renderRefreshButton();
+  syncOptions($("graph-device"), [["all", "All devices"], ...state.devices.map(d => [d.device_id, d.device_name + (d.paired ? " · paired" : "")])], selected);
+  renderCalibrationButton();
+  if (!state.devices.length) { if (devicesSignature !== "empty") container.replaceChildren(node("div", "No IMU boards are online. Power on your boards; this list updates automatically.", "empty")); devicesSignature = "empty"; return; }
+  const signature = JSON.stringify([selected, busy, state.devices.map(d => [d.device_id,d.device_name,d.host,d.port,d.paired,d.state,d.error])]);
+  if (devicesSignature === signature) { for (const d of state.devices) $("device-rate-" + d.device_id).textContent = d.paired ? `${d.rate.toFixed(1)} Hz` : "Not connected"; return; }
+  devicesSignature = signature;
   container.replaceChildren();
   for (const device of state.devices) {
     const item = node("div", undefined, "device" + (device.device_id === selected ? " active" : ""));
@@ -117,12 +146,10 @@ function renderDevices() {
     pair.disabled = busy; pair.onclick = () => action("/api/pair", {device_id:device.device_id, paired:!device.paired});
     top.append(name, pair); item.append(top, node("div", `${device.host}${device.port ? ":" + device.port : ""}`, "device-meta mono"));
     const info = node("div", undefined, "device-state");
-    info.append(node("span", ({DISCOVERED:"Available",STREAMING:"Streaming",CALIBRATING:"Calibrating",INITIALIZING:"Starting",OFFLINE:"Offline",ERROR:"Error"})[device.state] || device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not connected"));
+    const rate = node("span", device.paired ? `${device.rate.toFixed(1)} Hz` : "Not connected"); rate.id = "device-rate-" + device.device_id;
+    info.append(node("span", ({DISCOVERED:"Available",STREAMING:"Streaming",CALIBRATING:"Calibrating",INITIALIZING:"Starting",OFFLINE:"Offline",ERROR:"Error"})[device.state] || device.state.replaceAll("_", " "), "state-" + device.state.toLowerCase()), rate);
     item.append(info); if (device.error) item.title = device.error; container.append(item);
   }
-  const selector = $("graph-device"), all = node("option", "All devices"); all.value = "all"; selector.replaceChildren(all);
-  for (const device of state.devices) { const option = node("option", device.device_name + (device.paired ? " · paired" : "")); option.value = device.device_id; selector.append(option); }
-  selector.value = selected;
 }
 function renderInfo() {
   const container = $("device-info"); container.replaceChildren();
@@ -236,7 +263,7 @@ async function poll(schedule = true) {
     if (ticket !== pollTicket) return;
     state = next;
     if (selected !== "all" && !state.devices.some(device => device.device_id === selected)) selected = (state.devices.find(device => device.paired) || state.devices[0])?.device_id || "";
-    renderCalibration(); renderRecording();
+    renderCalibration(); renderRecording(); renderCalibrationButton(); renderRefreshButton();
     if (!state.calibrating.length) { renderDevices(); if (currentTab === "info") renderInfo(); if (currentTab === "settings") renderSettings(); renderReadings(); drawCharts(); }
     $("connection-summary").textContent = `${state.devices.filter(device => device.paired).length} connected · ${state.devices.filter(device => device.paired && device.state === "STREAMING").length} streaming · ${number(state.recording.drops)} logger drops`;
     $("output-folder").textContent = state.output_folder; $("output-folder").title = state.output_folder;
@@ -249,7 +276,13 @@ async function poll(schedule = true) {
   finally { if (schedule) setTimeout(poll, 500); }
 }
 document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => showTab(button.dataset.tab));
-$("discover-button").onclick = () => action("/api/discover", {});
+$("discover-button").onclick = async () => {
+  if (manualRefreshing || state.calibrating.length) return;
+  manualRefreshing = true; renderRefreshButton();
+  try { await api("/api/discover", {}); notify(""); } catch(error) { notify(error.message); }
+  finally { manualRefreshing = false; renderRefreshButton(); await poll(false); }
+};
+$("calibrate-button").onclick = () => action("/api/calibrate", {device_ids:calibrationTargets().map(d => d.device_id)});
 $("manual-form").onsubmit = event => { event.preventDefault(); action("/api/manual", {endpoint:$("endpoint").value.trim()}); };
 $("record-button").onclick = () => ["recording","paused"].includes(state.recording.state) ? saveCsv(state.recording.name,true) : action("/api/record", {recording:true});
 $("graph-device").onchange = () => { selected = $("graph-device").value; poll(false); };
@@ -260,11 +293,11 @@ function editSettings(device) { editing = device.device_id; showTab("settings");
 function renderSettings(reload = false) {
   const choices = state.devices.filter(device => device.paired), selector = $("settings-device");
   if (!choices.some(device => device.device_id === editing)) { editing = choices[0]?.device_id || ""; reload = true; }
-  selector.replaceChildren(); selector.disabled = busy || !choices.length;
-  for (const device of choices) { const option = node("option", device.device_name+" / "+device.device_id); option.value=device.device_id; selector.append(option); }
-  if (!choices.length) selector.append(node("option", "No connected IMUs")); selector.value=editing;
+  syncOptions(selector, choices.length ? choices.map(d => [d.device_id, d.device_name + " / " + d.device_id]) : [["", "No connected IMUs"]], editing);
+  const selectorDisabled = busy || !choices.length; if (selector.disabled !== selectorDisabled) selector.disabled = selectorDisabled;
   const device=choices.find(item=>item.device_id===editing), supported=!!device?.status?.control_supported;
-  for (const input of $("settings-form").elements) input.disabled = busy || !supported || !["STREAMING","ERROR"].includes(device?.state);
+  const fieldsDisabled = busy || !supported || !["STREAMING","ERROR"].includes(device?.state);
+  for (const input of $("settings-form").elements) if (input.disabled !== fieldsDisabled) input.disabled = fieldsDisabled;
   $("settings-device-label").textContent = device ? device.host+" / "+(!supported?"Update this board's firmware to enable settings":device.state.replaceAll("_"," ")) : "Connect an IMU from Live collection first.";
   if ((reload || settingsLoaded !== editing) && device?.status) {
     settingsLoaded=editing;const config=device.status.settings;$("settings-name").value=device.device_name;$("settings-rate").value=config.sample_rate_hz;

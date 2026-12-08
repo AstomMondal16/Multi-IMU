@@ -19,7 +19,14 @@ function fail(error){lastError=error.message||String(error);if(current){current.
 function saveSession(session){session.updated=Date.now();return transaction("sessions","readwrite",store=>store.put({...session})).catch(error=>{lastError="Browser storage failed: "+error.message;});}
 function paused(){return [...devices.values()].some(d=>d.paired&&d.calibrating);}
 function sessionDuration(session=current){if(!session)return 0;return ((session.ended||Date.now())-session.started-session.pauseMs-(session.pauseAt?Date.now()-session.pauseAt:0))/1000;}
-function updatePause(){if(!current||current.state==="stopped")return;const blocked=paused();if(blocked&&!current.pauseAt){current.pauseAt=Date.now();current.state="paused";}else if(!blocked&&current.pauseAt){current.pauseMs+=Date.now()-current.pauseAt;current.pauseAt=0;current.state="recording";}}
+function updatePause(){
+ for(const d of devices.values())if(d.paired&&d.calibrating&&(Date.now()+serverOffset-d.status?.server_received_ms>15000||Date.now()-d.calibrationStartedAt>60000)){
+  d.calibrating=false;d.calibrationExpired=true;d.calibrationTarget=null;d.calibrationRevision=null;
+  const error=new Error(d.device_name+": calibration did not finish or the device went offline. Keep it still, then use Calibrate to retry.");
+  if(current&&current.state!=="stopped")fail(error);else lastError=error.message;
+ }
+ if(!current||current.state==="stopped")return;const blocked=paused();if(blocked&&!current.pauseAt){current.pauseAt=Date.now();current.state="paused";}else if(!blocked&&current.pauseAt){current.pauseMs+=Date.now()-current.pauseAt;current.pauseAt=0;current.state="recording";}
+}
 function record(rows){if(!current||!["recording","paused"].includes(current.state))return;if(paused()){current.paused_samples+=rows.length;return;}rows=rows.filter(row=>current.device_ids.includes(row.device_id));if(!rows.length)return;if(current.rows+queuedRows+rows.length>MAX_ROWS){current.error="The 100,000-row session limit was reached. This session is saved in History; start a new recording.";stopRecording(false);return;}if(queuedRows+rows.length>4000){current.drops+=rows.length;fail(new Error("Local recording queue full; recording stopped to expose data loss."));return;}
  const session=current, records=rows.map(row=>({...row,session:session.name}));queuedRows+=rows.length;
  writeChain=writeChain.then(async()=>{await transaction("rows","readwrite",store=>{for(const row of records)store.add(row);});session.rows+=rows.length;session.duration=sessionDuration(session);await saveSession(session);}).catch(error=>fail(new Error("Browser storage write failed: "+error.message))).finally(()=>{queuedRows-=rows.length;});
@@ -27,10 +34,10 @@ function record(rows){if(!current||!["recording","paused"].includes(current.stat
 function device(id){if(!devices.has(id)){if(devices.size>=MAX_DEVICES)throw new Error("At most 32 devices are supported");devices.set(id,{device_id:id,device_name:id,host:"",port:0,state:"DISCOVERED",paired:false,status:null,latest:null,times:[],points:[],missing:0,reboots:0,protocol_errors:0,received:0,queue_drops:0,sampling_missed:0,read_errors:0,lastSeq:null,lastBoot:null,calibrating:false,lastReceipt:0});}return devices.get(id);}
 function applyStatus(id,value){try{
  if(!value||value.device_id!==id||!safeName(value.device_name)||!["INITIALIZING","CALIBRATING","STREAMING","ERROR"].includes(value.state))throw new Error("Invalid device status");
- const d=device(id);if(d.lastBoot&&d.lastBoot!==value.boot_id){d.points=[];d.lastSeq=null;d.reboots++;}d.lastBoot=value.boot_id;
+ const d=device(id);if(d.lastBoot&&d.lastBoot!==value.boot_id){d.points=[];d.lastSeq=null;d.reboots++;d.calibrating=false;d.calibrationTarget=null;d.calibrationRevision=null;d.calibrationExpired=false;}d.lastBoot=value.boot_id;
  d.status=value;d.device_name=value.device_name;d.host=value.ip||d.host;d.state=value.state;d.error=value.error||"";
  for(const key of ["queue_drops","sampling_missed","read_errors"])d[key]=Number(value[key]||0);
- if(d.paired&&(value.state==="CALIBRATING"||(value.state==="INITIALIZING"&&d.calibrating))){d.calibrating=true;for(const other of devices.values())other.points=[];}else if(value.state==="STREAMING"&&(!d.calibrationTarget||Object.entries(d.calibrationTarget).every(([key,target])=>value.settings?.[key]===target))){d.calibrating=false;d.calibrationTarget=null;}
+ if(d.paired&&!d.calibrationExpired&&(value.state==="CALIBRATING"||(value.state==="INITIALIZING"&&d.calibrating))){if(!d.calibrating)d.calibrationStartedAt=Date.now();d.calibrating=true;for(const other of devices.values())other.points=[];}else if(value.state==="STREAMING"&&(!d.calibrationTarget||Object.entries(d.calibrationTarget).every(([key,target])=>value.settings?.[key]===target))&&(!d.calibrationRevision||value.settings_revision>=d.calibrationRevision)){d.calibrating=false;d.calibrationTarget=null;d.calibrationRevision=null;d.calibrationExpired=false;}
  updatePause();
  }catch(error){fail(error);}
 }
@@ -86,16 +93,16 @@ function consume(channel){
   if(d.lastSeq!==null&&Array.isArray(packet.samples)&&packet.samples.at(-1)?.[0]<=d.lastSeq)continue;receiveBatch(d.device_id,packet);
  }
 }
-async function configure(id,settings){const d=devices.get(id);if(!d?.paired||!d.status?.control_supported)throw new Error("Pair a device running the Firebase firmware first");if(!safeName(settings.device_name)||![25,50,100,200].includes(settings.sample_rate_hz)||typeof settings.transfer_enabled!=="boolean")throw new Error("Invalid device settings");const pins=[settings.sda_gpio,settings.scl_gpio];if(pins.some(p=>!Number.isInteger(p)||p<0||p>21||(p>=11&&p<=19))||pins[0]===pins[1])throw new Error("Use distinct GPIOs outside reserved GPIO11-19");
- if(pendingCommands.has(id))throw new Error("A command is already in progress");const restart=["sample_rate_hz","sda_gpio","scl_gpio"].some(key=>settings[key]!==d.status.settings[key]);
+async function configure(id,settings,recalibrate=false){const d=devices.get(id);if(!d?.paired||!d.status?.control_supported)throw new Error("Pair a device running the Firebase firmware first");if(recalibrate&&(!d.status.calibration_supported||!Number.isSafeInteger(d.status.settings_revision)))throw new Error("Update this board to firmware 3.1.0 to enable calibration");if(!safeName(settings.device_name)||![25,50,100,200].includes(settings.sample_rate_hz)||typeof settings.transfer_enabled!=="boolean")throw new Error("Invalid device settings");const pins=[settings.sda_gpio,settings.scl_gpio];if(pins.some(p=>!Number.isInteger(p)||p<0||p>21||(p>=11&&p<=19))||pins[0]===pins[1])throw new Error("Use distinct GPIOs outside reserved GPIO11-19");
+ if(pendingCommands.has(id))throw new Error("A command is already in progress");const restart=recalibrate||["sample_rate_hz","sda_gpio","scl_gpio"].some(key=>settings[key]!==d.status.settings[key]);
  const commandId=crypto.getRandomValues(new Uint32Array(1))[0]%2147483646+1;
  const promise=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{pendingCommands.delete(id);reject(new Error("Device did not confirm settings. Inspect its status before retrying."));},18000);pendingCommands.set(id,{id:commandId,resolve,reject,timer});});
- if(restart){d.calibrationTarget=Object.fromEntries(["sample_rate_hz","sda_gpio","scl_gpio"].map(key=>[key,settings[key]]));d.calibrating=true;updatePause();for(const item of devices.values())item.points=[];}
+ if(restart){d.calibrationTarget=Object.fromEntries(["sample_rate_hz","sda_gpio","scl_gpio"].map(key=>[key,settings[key]]));d.calibrationRevision=recalibrate?d.status.settings_revision+1:null;d.calibrationStartedAt=Date.now();d.calibrationExpired=false;d.calibrating=true;updatePause();for(const item of devices.values())item.points=[];}
  promise.catch(()=>{});
- try{await rest("/devices/"+id+"/command","PUT",{v:1,type:"configure",command_id:commandId,boot_id:d.status.boot_id,expires_ms:Date.now()+serverOffset+15000,settings},"collections/"+channels.get(id).key);await promise;}catch(error){const pending=pendingCommands.get(id);if(pending){clearTimeout(pending.timer);pendingCommands.delete(id);pending.resolve();}d.calibrationTarget=null;if(d.status?.state==="STREAMING")d.calibrating=false;updatePause();throw error;}
+ try{await rest("/devices/"+id+"/command","PUT",{v:1,type:"configure",command_id:commandId,boot_id:d.status.boot_id,expires_ms:Date.now()+serverOffset+15000,settings,...(recalibrate?{calibrate:true}:{})},"collections/"+channels.get(id).key);await promise;}catch(error){const pending=pendingCommands.get(id);if(pending){clearTimeout(pending.timer);pendingCommands.delete(id);pending.resolve();}d.calibrationTarget=null;d.calibrationRevision=null;if(d.status?.state==="STREAMING")d.calibrating=false;updatePause();throw error;}
 }
 async function startRecording(){if(![...channels.values()].some(channel=>channel.online))throw new Error("Connect your board first");if(current&&current.state!=="stopped")throw new Error("Recording already active");const paired=[...devices.values()].filter(d=>d.paired);if(!paired.length||!paired.some(d=>d.state==="STREAMING"&&d.status?.transfer_enabled!==false))throw new Error("Pair a streaming device first");if(paused())throw new Error("Wait for calibration");
- current={name:"imu_"+new Date().toISOString().replace(/[-:]/g,"").replace("T","_").slice(0,15)+"_"+crypto.randomUUID().slice(0,8)+".csv",owner:"local",started:Date.now(),ended:null,state:"recording",rows:0,drops:0,error:"",pauseAt:0,pauseMs:0,paused_samples:0,device_ids:paired.map(d=>d.device_id),devices:paired.map(d=>({device_id:d.device_id,device_name:d.device_name,ip:d.host,settings:d.status?.settings})),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,csv_timestamp_source:"device NTP clock mapped to acquisition time; browser receipt fallback",protocol_version:2,software_version:"3.0.0"};
+ current={name:"imu_"+new Date().toISOString().replace(/[-:]/g,"").replace("T","_").slice(0,15)+"_"+crypto.randomUUID().slice(0,8)+".csv",owner:"local",started:Date.now(),ended:null,state:"recording",rows:0,drops:0,error:"",pauseAt:0,pauseMs:0,paused_samples:0,device_ids:paired.map(d=>d.device_id),devices:paired.map(d=>({device_id:d.device_id,device_name:d.device_name,ip:d.host,settings:d.status?.settings})),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,csv_timestamp_source:"device NTP clock mapped to acquisition time; browser receipt fallback",protocol_version:2,software_version:"3.1.0"};
  await saveSession(current);
 }
 async function stopRecording(download=true){if(!current||current.state==="stopped")return;if(current.pauseAt){current.pauseMs+=Date.now()-current.pauseAt;current.pauseAt=0;}current.ended=Date.now();current.state="stopped";current.duration=sessionDuration();await writeChain;await saveSession(current);}
@@ -126,6 +133,12 @@ window.cloudApi=async(path,body)=>{
   if(body.paired){await connect(body.device_id);}else{d.paired=false;d.calibrating=false;channels.get(d.device_id)?.source?.close();const c=channels.get(d.device_id);if(c){c.source=null;c.online=false;}updatePause();}return{ok:true};
  }
  if(path==="/api/settings"){await configure(body.device_id,body.settings);return{ok:true};}
+ if(path==="/api/calibrate"){
+  if(!Array.isArray(body.device_ids)||!body.device_ids.length||body.device_ids.length>MAX_DEVICES||new Set(body.device_ids).size!==body.device_ids.length)throw new Error("Select the IMUs to calibrate");
+  const targets=body.device_ids.map(id=>devices.get(id));
+  if(targets.some(d=>!d?.paired||!channels.get(d.device_id)?.online||!["STREAMING","ERROR"].includes(d.state)||!d.status?.calibration_supported))throw new Error("Select online IMUs running firmware 3.1.0 to calibrate");
+  await Promise.all(targets.map(d=>configure(d.device_id,{device_name:d.device_name,sample_rate_hz:d.status.settings.sample_rate_hz,sda_gpio:d.status.settings.sda_gpio,scl_gpio:d.status.settings.scl_gpio,transfer_enabled:d.status.transfer_enabled!==false},true)));return{ok:true};
+ }
  if(path==="/api/discover"){await refreshDirectory(true);for(const c of channels.values())if(devices.get(c.id)?.paired&&!c.source)await openChannel(c);return{ok:true};}
  if(path==="/api/manual"){await connect(body.endpoint);return{ok:true};}
  throw new Error("Unknown action");
