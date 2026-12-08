@@ -19,11 +19,15 @@ function fail(error){lastError=error.message||String(error);if(current){current.
 function saveSession(session){session.updated=Date.now();return transaction("sessions","readwrite",store=>store.put({...session})).catch(error=>{lastError="Browser storage failed: "+error.message;});}
 function paused(){return [...devices.values()].some(d=>d.paired&&d.calibrating);}
 function sessionDuration(session=current){if(!session)return 0;return ((session.ended||Date.now())-session.started-session.pauseMs-(session.pauseAt?Date.now()-session.pauseAt:0))/1000;}
+function endFailedCalibration(device, reason){
+ device.calibrating=false;device.calibrationTarget=null;device.calibrationRevision=null;
+ const error=new Error(device.device_name+": "+reason);
+ if(current&&current.state!=="stopped")fail(error);else lastError=error.message;
+}
 function updatePause(){
  for(const d of devices.values())if(d.paired&&d.calibrating&&(Date.now()+serverOffset-d.status?.server_received_ms>15000||Date.now()-d.calibrationStartedAt>60000)){
-  d.calibrating=false;d.calibrationExpired=true;d.calibrationTarget=null;d.calibrationRevision=null;
-  const error=new Error(d.device_name+": calibration did not finish or the device went offline. Keep it still, then use Calibrate to retry.");
-  if(current&&current.state!=="stopped")fail(error);else lastError=error.message;
+  d.calibrationExpired=true;
+  endFailedCalibration(d,"Calibration did not finish or the device went offline. Keep it still, then use Calibrate to retry.");
  }
  if(!current||current.state==="stopped")return;const blocked=paused();if(blocked&&!current.pauseAt){current.pauseAt=Date.now();current.state="paused";}else if(!blocked&&current.pauseAt){current.pauseMs+=Date.now()-current.pauseAt;current.pauseAt=0;current.state="recording";}
 }
@@ -37,7 +41,9 @@ function applyStatus(id,value){try{
  const d=device(id);if(d.lastBoot&&d.lastBoot!==value.boot_id){d.points=[];d.lastSeq=null;d.reboots++;d.calibrating=false;d.calibrationTarget=null;d.calibrationRevision=null;d.calibrationExpired=false;}d.lastBoot=value.boot_id;
  d.status=value;d.device_name=value.device_name;d.host=value.ip||d.host;d.state=value.state;d.error=value.error||"";
  for(const key of ["queue_drops","sampling_missed","read_errors"])d[key]=Number(value[key]||0);
- if(d.paired&&!d.calibrationExpired&&(value.state==="CALIBRATING"||(value.state==="INITIALIZING"&&d.calibrating))){if(!d.calibrating)d.calibrationStartedAt=Date.now();d.calibrating=true;for(const other of devices.values())other.points=[];}else if(value.state==="STREAMING"&&(!d.calibrationTarget||Object.entries(d.calibrationTarget).every(([key,target])=>value.settings?.[key]===target))&&(!d.calibrationRevision||value.settings_revision>=d.calibrationRevision)){d.calibrating=false;d.calibrationTarget=null;d.calibrationRevision=null;d.calibrationExpired=false;}
+ if(d.paired&&d.calibrating&&value.state==="ERROR"&&value.calibration_retry_required&&(!d.calibrationRevision||value.settings_revision>=d.calibrationRevision)){
+  endFailedCalibration(d,d.error||"Calibration stopped after repeated failures. Press Calibrate to retry.");
+ }else if(d.paired&&!d.calibrationExpired&&(value.state==="CALIBRATING"||(value.state==="INITIALIZING"&&d.calibrating))){if(!d.calibrating)d.calibrationStartedAt=Date.now();d.calibrating=true;for(const other of devices.values())other.points=[];}else if(value.state==="STREAMING"&&(!d.calibrationTarget||Object.entries(d.calibrationTarget).every(([key,target])=>value.settings?.[key]===target))&&(!d.calibrationRevision||value.settings_revision>=d.calibrationRevision)){d.calibrating=false;d.calibrationTarget=null;d.calibrationRevision=null;d.calibrationExpired=false;}
  updatePause();
  }catch(error){fail(error);}
 }

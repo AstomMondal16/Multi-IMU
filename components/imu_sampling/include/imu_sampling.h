@@ -4,7 +4,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
-typedef enum { IMU_INITIALIZING, IMU_CALIBRATING, IMU_STREAMING, IMU_ERROR } imu_state_t;
+typedef enum { IMU_INITIALIZING, IMU_CALIBRATING, IMU_STREAMING, IMU_ERROR, IMU_CALIBRATION_FAILED } imu_state_t;
 
 typedef struct {
     imu_reading_t reading;

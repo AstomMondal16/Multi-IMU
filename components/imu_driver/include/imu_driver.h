@@ -35,6 +35,7 @@ esp_err_t imu_driver_verify_identity(imu_driver_t *imu, uint8_t *identity);
 esp_err_t imu_driver_configure(imu_driver_t *imu);
 esp_err_t imu_driver_read(imu_driver_t *imu, imu_reading_t *reading);
 typedef void (*imu_calibration_progress_t)(unsigned completed, unsigned total);
-esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_calibration_progress_t progress);
+esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count,
+                               imu_calibration_progress_t progress, const char **failure_reason);
 void imu_driver_apply_offsets(const imu_driver_t *imu, imu_reading_t *reading);
 void imu_driver_deinit(imu_driver_t *imu);

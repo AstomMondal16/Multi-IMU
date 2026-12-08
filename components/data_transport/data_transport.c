@@ -188,6 +188,7 @@ static cJSON *status_json(const imu_status_t *state, const char *ip)
     cJSON_AddStringToObject(json, "firmware_version", esp_app_get_description()->version);
     cJSON_AddBoolToObject(json, "control_supported", true);
     cJSON_AddBoolToObject(json, "calibration_supported", true);
+    cJSON_AddBoolToObject(json, "calibration_retry_required", state->state == IMU_CALIBRATION_FAILED);
     cJSON_AddNumberToObject(json, "settings_revision", state->settings_revision);
     cJSON_AddBoolToObject(json, "transfer_enabled", state->settings.transfer_enabled);
     cJSON_AddBoolToObject(json, "time_synced", clock_synced);

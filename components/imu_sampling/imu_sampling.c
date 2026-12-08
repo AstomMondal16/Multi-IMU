@@ -77,9 +77,16 @@ static void sampling_task(void *arg)
     imu_driver_t imu = {0};
     uint64_t sequence = 0;
     unsigned failures = 0;
+    unsigned calibration_failures = 0;
+    uint32_t settings_revision = 0;
     for (;;) {
         imu_status_t active;
         imu_sampling_status(&active);
+        if (active.settings_revision != settings_revision) {
+            settings_revision = active.settings_revision;
+            failures = 0;
+            calibration_failures = 0;
+        }
         imu_config_t config = active.settings.sensor;
         set_state(IMU_INITIALIZING, "");
         esp_err_t err = imu_driver_init(&imu, &config);
@@ -89,24 +96,36 @@ static void sampling_task(void *arg)
             imu_driver_deinit(&imu);
             continue;
         }
+        const char *calibration_error = NULL;
         if (err == ESP_OK) {
             calibration_progress(0, CONFIG_IMU_CALIBRATION_SAMPLES);
             set_state(IMU_CALIBRATING, "Keep sensor stationary during gyroscope bias estimation");
-            err = imu_driver_calibrate(&imu, CONFIG_IMU_CALIBRATION_SAMPLES, calibration_progress);
+            err = imu_driver_calibrate(&imu, CONFIG_IMU_CALIBRATION_SAMPLES, calibration_progress, &calibration_error);
         }
         if (err != ESP_OK) {
             char reason[160];
             ++failures;
             unsigned wait_s = failures >= CONFIG_IMU_RETRY_BATCH ? CONFIG_IMU_RETRY_COOLDOWN_S : CONFIG_IMU_RETRY_DELAY_S;
-            snprintf(reason, sizeof(reason), "IMU 0x%02x: %s%s; retry in %u s", config.address, esp_err_to_name(err),
-                     err == ESP_ERR_INVALID_STATE ? " (motion during calibration)" : "", wait_s);
-            set_state(IMU_ERROR, reason);
             imu_driver_deinit(&imu);
+            if (calibration_error && ++calibration_failures >= CONFIG_IMU_RETRY_BATCH) {
+                snprintf(reason, sizeof(reason), "%s after %u attempts. Keep the IMU still, then press Calibrate.",
+                         calibration_error, calibration_failures);
+                set_state(IMU_CALIBRATION_FAILED, reason);
+                do {
+                    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+                    imu_sampling_status(&current);
+                } while (current.settings_revision == active.settings_revision);
+                continue;
+            }
+            snprintf(reason, sizeof(reason), "IMU 0x%02x: %s; retry in %u s", config.address,
+                     calibration_error ? calibration_error : esp_err_to_name(err), wait_s);
+            set_state(IMU_ERROR, reason);
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait_s * 1000));
             if (failures >= CONFIG_IMU_RETRY_BATCH) failures = 0;
             continue;
         }
         failures = 0;
+        calibration_failures = 0;
         ESP_LOGI(TAG, "Calibration accepted; gyro bias [deg/s]: %.5f, %.5f, %.5f",
                  imu.gyro_bias[0], imu.gyro_bias[1], imu.gyro_bias[2]);
         portENTER_CRITICAL(&status_lock);
@@ -169,7 +188,7 @@ esp_err_t imu_sampling_update_settings(const imu_settings_t *new_settings, bool 
     esp_err_t err = imu_driver_validate_config(&new_settings->sensor);
     if (err != ESP_OK) return err;
     portENTER_CRITICAL(&status_lock);
-    if (status.state != IMU_STREAMING && status.state != IMU_ERROR) {
+    if (status.state != IMU_STREAMING && status.state != IMU_ERROR && status.state != IMU_CALIBRATION_FAILED) {
         portEXIT_CRITICAL(&status_lock);
         return ESP_ERR_INVALID_STATE;
     }

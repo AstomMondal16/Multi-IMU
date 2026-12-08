@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
 set(IDF_TARGET "esp32c3" CACHE STRING "Target chip")
-set(PROJECT_VER "3.1.0")
+set(PROJECT_VER "3.1.1")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(Multi-IMU)

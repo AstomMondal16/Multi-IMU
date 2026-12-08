@@ -187,8 +187,10 @@ void imu_driver_apply_offsets(const imu_driver_t *imu, imu_reading_t *reading)
     }
 }
 
-esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_calibration_progress_t progress)
+esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count,
+                               imu_calibration_progress_t progress, const char **failure_reason)
 {
+    *failure_reason = "Invalid calibration configuration";
     if (!imu || !imu->device || sample_count < 50 || sample_count > 4000) return ESP_ERR_INVALID_ARG;
     imu->calibrated = false;
     double mean[6] = {0}, m2[6] = {0};
@@ -202,10 +204,14 @@ esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_cal
             vTaskDelay(pdMS_TO_TICKS(1));
             continue;
         }
-        if (err != ESP_OK) return err;
+        if (err != ESP_OK) {
+            *failure_reason = "I2C read failed during calibration";
+            return err;
+        }
         float norm = sqrtf(reading.accel[0] * reading.accel[0] + reading.accel[1] * reading.accel[1] + reading.accel[2] * reading.accel[2]);
         // Application stationarity gates, not manufacturer calibration specifications.
         if (fabsf(norm - 9.80665f) > 1.5f) {
+            *failure_reason = "Acceleration magnitude outside the expected gravity range";
             ESP_LOGW(TAG, "Calibration rejected: acceleration magnitude %.3f m/s2 outside 8.307..11.307; check motion, sensor offsets and mounting", norm);
             return ESP_ERR_INVALID_STATE;
         }
@@ -213,6 +219,7 @@ esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_cal
         for (int axis = 0; axis < 6; ++axis) {
             double value = axis < 3 ? reading.accel[axis] : reading.gyro[axis - 3];
             if (axis >= 3 && fabs(value) > 25) {
+                *failure_reason = "Gyroscope reading too high while the sensor should be still";
                 ESP_LOGW(TAG, "Calibration rejected: gyro axis %d is %.3f deg/s; keep the sensor still", axis - 3, value);
                 return ESP_ERR_INVALID_STATE;
             }
@@ -224,18 +231,21 @@ esp_err_t imu_driver_calibrate(imu_driver_t *imu, unsigned sample_count, imu_cal
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (count != sample_count) {
+        *failure_reason = "Timed out waiting for fresh sensor samples";
         ESP_LOGW(TAG, "Calibration timed out: %u/%u fresh samples", count, sample_count);
         return ESP_ERR_TIMEOUT;
     }
     for (int i = 0; i < 6; ++i) {
         double stddev = sqrt(m2[i] / (sample_count - 1));
         if (stddev > (i < 3 ? 0.20 : 0.50)) {
+            *failure_reason = i < 3 ? "Accelerometer readings varied too much" : "Gyroscope readings varied too much";
             ESP_LOGW(TAG, "Calibration rejected: %s axis %d deviation %.3f exceeds %.2f; motion or sensor noise", i < 3 ? "accel" : "gyro", i % 3, stddev, i < 3 ? 0.20 : 0.50);
             return ESP_ERR_INVALID_STATE;
         }
     }
     for (int i = 0; i < 3; ++i) imu->gyro_bias[i] = (float)mean[i + 3];
     imu->calibrated = true;
+    *failure_reason = NULL;
     return ESP_OK;
 }
 

@@ -95,8 +95,13 @@ await api("/api/discover");assert.equal(streams.length,streamCount);assert.equal
 t.applyStatus(ids[1],status(1,"CALIBRATING"));clock+=5001;const beforeCalibration=directoryReads();await api("/api/state");assert.equal(directoryReads(),beforeCalibration);
 t.applyStatus(ids[1],status(1,"STREAMING"));
 await api("/api/record",{recording:true});t.applyStatus(ids[1],status(1,"CALIBRATING"));
-clock+=16000;state=await api("/api/state");assert.equal(state.calibrating.length,0);assert.equal(state.recording.state,"stopped");assert.match(state.recording.error,/calibration.*offline/);
+clock+=16000;state=await api("/api/state");assert.equal(state.calibrating.length,0);assert.equal(state.recording.state,"stopped");assert.match(state.recording.error,/calibration.*offline/i);
 t.device(ids[1]).calibrating=true;t.device(ids[1]).calibrationRevision=10;t.applyStatus(ids[1],{...status(1),boot_id:"newboot",settings_revision:0});assert.equal((await api("/api/state")).calibrating.length,0);
+await api("/api/record",{recording:true});
+t.applyStatus(ids[1],{...status(1,"CALIBRATING"),boot_id:"newboot"});
+assert.equal((await api("/api/state")).recording.state,"paused");
+t.applyStatus(ids[1],{...status(1,"ERROR"),boot_id:"newboot",calibration_retry_required:true,error:"Accelerometer readings varied too much"});
+state=await api("/api/state");assert.equal(state.calibrating.length,0);assert.equal(state.recording.state,"stopped");assert.match(state.recording.error,/Accelerometer readings varied too much/);
 console.log("Cloud checks passed: LAN pairing/identity checks, private Firebase streams, two devices, calibration pause, command ACK, deduplication, millisecond acquisition timestamps, browser history, CSV/metadata export, reconnect and closed database root.");
 console.log("Discovery checks passed: unpaired boards appear automatically, requests are shared, stale hints expire, paired boards remain, refresh preserves disconnection, calibration pauses discovery.");
 })().catch(error=>{console.error(error);throw error;});
